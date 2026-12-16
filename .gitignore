@@ -1,0 +1,8 @@
+sim/work/
+sim/logs/
+sim/*.log
+sim/*.log.run
+sim/*.ucdb
+sim/*.wlf
+sim/transcript
+sim/design.bin
