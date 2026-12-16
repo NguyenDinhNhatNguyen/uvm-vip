@@ -17,15 +17,23 @@ class apb_monitor extends uvm_monitor;
   task run_phase(uvm_phase phase);
     apb_item     t;
     int unsigned waits = 0;
+    bit          done_last = 0;   // the previous edge ended a transfer
+    bit          b2b = 0;
     forever begin
       @(posedge vif.PCLK);
-      if (vif.PRESETn !== 1'b1) begin waits = 0; continue; end
+      if (vif.PRESETn !== 1'b1) begin waits = 0; done_last = 0; continue; end
+      if (vif.PSEL === 1'b1 && vif.PENABLE === 1'b0) b2b = done_last;
+      done_last = 0;
       if (vif.PSEL === 1'b1 && vif.PENABLE === 1'b1) begin
         if (vif.PREADY === 1'b1) begin
           t        = apb_item::type_id::create("t");
           t.addr   = vif.PADDR;
           t.write  = vif.PWRITE;
           t.data   = vif.PWRITE ? vif.PWDATA : vif.PRDATA;
+          t.strb   = cfg.apb4 ? vif.PSTRB : (vif.PWRITE ? 4'hF : 4'h0);
+          t.prot   = cfg.apb4 ? vif.PPROT : 3'h0;
+          t.b2b    = b2b;
+          done_last = 1;
           t.slverr = vif.PSLVERR;
           t.waits  = waits;
           waits    = 0;

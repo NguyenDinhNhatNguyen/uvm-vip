@@ -1,5 +1,5 @@
 //***************************************************************************************************************
-// Testbench-only APB3 slave: WORDS 32 bit words of memory, random 0 to MAXW wait states per transfer,
+// Testbench-only APB4 slave (PSTRB byte writes, PPROT ignored): WORDS 32 bit words of memory, random 0 to MAXW wait states per transfer,
 // PSLVERR (no write, PRDATA 0) for addresses at or above WORDS * 4. Memory is 0 after reset.
 // +BUG=2 flips bit 3 of PRDATA when PADDR[2] is 1 (a read-path bug the scoreboard must catch).
 //***************************************************************************************************************
@@ -13,6 +13,7 @@ module apb_mem_slave #(parameter int WORDS = 64, parameter int MAXW = 3) (
   input  logic        PENABLE,
   input  logic        PWRITE,
   input  logic [31:0] PWDATA,
+  input  logic [3:0]  PSTRB,
   output logic [31:0] PRDATA,
   output logic        PREADY,
   output logic        PSLVERR
@@ -42,7 +43,8 @@ module apb_mem_slave #(parameter int WORDS = 64, parameter int MAXW = 3) (
     else begin
       if (PSEL && !PENABLE)    wait_left <= $urandom_range(MAXW, 0);
       else if (access && !PREADY) wait_left <= wait_left - 1;
-      if (PREADY && PWRITE && !err) mem[idx] <= PWDATA;
+      if (PREADY && PWRITE && !err)
+        for (int b = 0; b < 4; b++) if (PSTRB[b]) mem[idx][8*b +: 8] <= PWDATA[8*b +: 8];
     end
   end
 

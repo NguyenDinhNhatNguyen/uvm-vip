@@ -1,0 +1,16 @@
+class i2c_cfg extends uvm_object;
+  `uvm_object_utils(i2c_cfg)
+  virtual i2c_if          vif;
+  uvm_active_passive_enum is_active   = UVM_ACTIVE;
+  bit                     has_cov     = 1;
+  bit                     is_master   = 1;      // active agent: 1 master driver, 0 slave responder
+  int unsigned            half_period = 5;      // clk cycles per SCL half period, at least 2
+  bit [6:0]               slave_addr  = 7'h50;  // slave responder: its 7-bit address
+  int unsigned            stretch     = 0;      // slave responder: clocks it holds SCL low after each ACK
+  function new(string name = "i2c_cfg");
+    super.new(name);
+  endfunction
+  function string convert2string();
+    return $sformatf("SCL half period %0d clocks, slave address 0x%02h, stretch %0d clocks", half_period, slave_addr, stretch);
+  endfunction
+endclass

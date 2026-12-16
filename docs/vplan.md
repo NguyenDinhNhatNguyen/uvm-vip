@@ -1,6 +1,6 @@
 # uvm-vip verification plan
 
-Rule source for APB: AMBA APB Protocol Specification (ARM IHI 0024), APB3 signals. UART frame: start bit, 5 to 8 data bits LSB first, optional even or odd parity, 1 or 2 stop bits.
+Rule source for APB: AMBA APB Protocol Specification (ARM IHI 0024C), APB3 and APB4 signals. I2C: NXP UM10204 (7-bit addressing, START, STOP, ACK on the 9th clock, clock stretching). SPI: the usual CPOL/CPHA modes, there is no single standard document. UART frame: start bit, 5 to 8 data bits LSB first, optional even or odd parity, 1 or 2 stop bits.
 
 Priority: P0 must, P1 should, P2 could. Status is from the last regression run (see README).
 
@@ -15,7 +15,11 @@ Priority: P0 must, P1 should, P2 could. Status is from the last regression run (
 | A5 | Address, direction and write data stable during the transfer | all APB runs, BUG=1 | `A_STABLE_SETUP`, `A_STABLE_WAIT` | none | P0 | Done |
 | A6 | Passive agent reports the same transfers as the active one | `vip_apb_test` | `apb_sb` active vs passive pairs | none | P0 | Done |
 | A7 | Driver timeout when PREADY never comes | none yet | `apb_driver` uvm_error | none | P1 | Not started |
-| A8 | Back-to-back transfers without an idle clock | not supported, the driver adds one idle clock | none | none | P2 | Not started |
+| A8 | Back-to-back transfers without an idle clock | `vip_apb_test`, `vip_apb_slave_test` (items with `idle = 0`) | `A_SETUP_TO_ACCESS`, `apb_sb` | `cp_b2b`, `C_BACK2BACK` | P1 | Done |
+| A9 | APB4: PSTRB low on reads, PSTRB and PPROT stable during the transfer | all APB runs | `A_STRB_READ`, `A_STABLE_SETUP`, `A_STABLE_WAIT` | `cp_strb`, `C_PART_STRB` | P0 | Done |
+| A10 | Partial-strobe writes change only the enabled bytes | `vip_apb_test`, `vip_apb_slave_test`, BUG=6 | `apb_sb` byte-lane model | `cp_strb` | P0 | Done |
+| A11 | Slave agent: random wait states, PSLVERR at and above `err_base`, memory read-back | `vip_apb_slave_test` | `apb_sb` | `cp_waits`, `cx_rw_err` | P0 | Done |
+| A12 | uvm_reg adapter: reset values and write then mirror through the register model | `vip_reg_test`, BUG=2 | `uvm_reg_hw_reset_seq`, `mirror(UVM_CHECK)` with a predictor | none | P0 | Done |
 
 ## UART agent
 
@@ -28,6 +32,26 @@ Priority: P0 must, P1 should, P2 could. Status is from the last regression run (
 | U5 | Passive monitor with a wrong baud mismatches | BUG=3 | `uart_chk_p` | none | P1 | Done |
 | U6 | Start-bit glitch shorter than half a bit is ignored | none yet | `uart_monitor` | none | P2 | Not started |
 
+## SPI agent
+
+| ID | Item | Test | Checker | Coverage | Priority | Status |
+|---|---|---|---|---|---|---|
+| S1 | All 4 modes, master and slave exchange the right bits | `vip_spi_test`, BUG=4 | `spi_sb` (master, slave, monitor) | `cp_mode` | P0 | Done |
+| S2 | 1 to 32 bits, MSB or LSB first | `vip_spi_test` | `spi_sb` | `cp_bits`, `cx_mode_bits` | P0 | Done |
+| S3 | SCLK at its idle level when CS_n falls and rises | all SPI runs | `A_SCLK_IDLE` | `C_SELECT` | P1 | Done |
+| S4 | No X on MOSI or MISO while selected | all SPI runs | `A_NO_X_DATA` | none | P1 | Done |
+
+## I2C agent
+
+| ID | Item | Test | Checker | Coverage | Priority | Status |
+|---|---|---|---|---|---|---|
+| I1 | Write and read with the slave memory, address ACK | `vip_i2c_test` steps 1, 2, 4 | `i2c_sb` memory model | `cp_rw`, `cx_rw_len` | P0 | Done |
+| I2 | Wrong address gets NACK, master sends STOP | `vip_i2c_test` step 3 | `i2c_sb` | `cp_ack`, `cx_rw_ack` | P0 | Done |
+| I3 | Repeated START between transfers | `vip_i2c_test` steps 2, 4, 5 | `i2c_monitor`, `i2c_sb` | `cp_rs`, `C_START` | P0 | Done |
+| I4 | Slave clock stretching, the master waits for SCL high | `vip_i2c_test` step 5 | `i2c_sb` | `C_STRETCH` | P1 | Done |
+| I5 | START or STOP only between bytes | all I2C runs, BUG=5 | `i2c_monitor` error "inside a byte" | `C_STOP` | P0 | Done |
+| I6 | 10-bit addressing, multi-master arbitration | none | none | none | P2 | Not started |
+
 ## Bug-injection runs
 
 | Run | Bug | Must be caught by |
@@ -35,3 +59,7 @@ Priority: P0 must, P1 should, P2 could. Status is from the last regression run (
 | BUG=1 | `apb_bad_driver` (factory override) moves PADDR in the first wait state | `A_STABLE_WAIT`, directed read-back |
 | BUG=2 | `apb_mem_slave` flips PRDATA bit 3 when PADDR[2] is 1 | `apb_sb` model, directed read-back |
 | BUG=3 | passive UART monitor uses clks_per_bit + 25 percent | `uart_chk_p` |
+| BUG=2 on `vip_reg_test` | same PRDATA fault | `mirror(UVM_CHECK)` |
+| BUG=4 | `spi_bad_slave_driver` shifts on the wrong edge | `spi_sb` |
+| BUG=5 | `i2c_bad_slave_driver` releases SDA one SCL pulse late after an ACK | `i2c_monitor`, `i2c_sb` |
+| BUG=6 | `apb_bad_slave_driver` ignores PSTRB | `apb_sb` |

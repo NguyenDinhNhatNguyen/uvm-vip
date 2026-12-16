@@ -10,9 +10,11 @@ TEST="${1:-vip_apb_test}"; shift || true
 cd "$HERE" && rm -rf work && vlib work > /dev/null
 : > compile.log
 v() { vlog "$@" 2>&1 | tee -a compile.log | grep -E "^\*\* Error" ; true; }
-v -sv "$R/apb/apb_if.sv" "$R/uart/uart_if.sv"
+v -sv "$R/apb/apb_if.sv" "$R/uart/uart_if.sv" "$R/spi/spi_if.sv" "$R/i2c/i2c_if.sv"
 v -sv "+incdir+$R/apb" "$R/apb/apb_pkg.svh"
 v -sv "+incdir+$R/uart" "$R/uart/uart_pkg.svh"
+v -sv "+incdir+$R/spi" "$R/spi/spi_pkg.svh"
+v -sv "+incdir+$R/i2c" "$R/i2c/i2c_pkg.svh"
 v -sv "+incdir+$R/selftest" "$R/selftest/vip_selftest_pkg.svh"
 v -sv "$R/selftest/apb_mem_slave.sv" "$R/selftest/top.sv"
 grep -q "^\*\* Error" compile.log && { echo "COMPILE FAILED, see compile.log"; exit 1; }

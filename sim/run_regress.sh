@@ -9,8 +9,8 @@ set -u
 HERE="$(cd "$(dirname "$0")" && pwd)"
 cd "$HERE"
 NSEED="${NSEED:-5}"
-TESTS="vip_apb_test vip_uart_test"
-BUGS="1:vip_apb_test 2:vip_apb_test 3:vip_uart_test"
+TESTS="vip_apb_test vip_uart_test vip_reg_test vip_apb_slave_test vip_spi_test vip_i2c_test"
+BUGS="1:vip_apb_test 2:vip_apb_test 3:vip_uart_test 2:vip_reg_test 4:vip_spi_test 5:vip_i2c_test 6:vip_apb_slave_test"
 mkdir -p logs
 fails=0
 : > logs/failures.txt
@@ -22,9 +22,10 @@ run() {   # test seed bug -> sets OK (1 when the run passed), FIRST (first error
   grep -q "TEST PASSED" "$log" && [ "$(grep -c '^# \*\* Error' "$log")" = 0 ] && OK=1
   FIRST="$(grep -m1 -E '^# (UVM_ERROR|UVM_FATAL) [^:]|^# \*\* Error' "$log" | sed -e 's/@ [0-9]*: [^ ]* //' -e 's/^# //' | cut -c1-120)"
   cp run.log "$log.run" 2>/dev/null
+  [ "$3" = 0 ] && cp top.ucdb "logs/$1_s$2.ucdb" 2>/dev/null
 }
 
-printf "%-14s %-12s %-6s %s\n" "test" "seed" "bug" "result"
+printf "%-20s %-12s %-6s %s\n" "test" "seed" "bug" "result"
 for t in $TESTS; do
   for i in $(seq 1 "$NSEED"); do
     s=$((RANDOM * 32768 + RANDOM))
@@ -33,14 +34,14 @@ for t in $TESTS; do
       r=FAIL; fails=$((fails + 1)); echo "$FIRST|$t seed $s" >> logs/failures.txt
       SEED="$s" WAVE=1 ./run_questa.sh "$t" > "logs/${t}_s${s}_wave.log" 2>&1 && mv vsim.wlf "logs/${t}_s${s}.wlf"
     fi
-    printf "%-14s %-12s %-6s %s\n" "$t" "$s" "-" "$r"
+    printf "%-20s %-12s %-6s %s\n" "$t" "$s" "-" "$r"
   done
 done
 for b in $BUGS; do
   n="${b%%:*}"; t="${b#*:}"
   run "$t" 1 "$n"
   if [ "$OK" = 0 ]; then r="CAUGHT"; else r="NOT CAUGHT"; fails=$((fails + 1)); fi
-  printf "%-14s %-12s %-6s %s  (%s)\n" "$t" 1 "$n" "$r" "$FIRST"
+  printf "%-20s %-12s %-6s %s  (%s)\n" "$t" 1 "$n" "$r" "$FIRST"
 done
 
 if [ -s logs/failures.txt ]; then

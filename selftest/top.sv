@@ -19,8 +19,11 @@ module top;
   end
 
   apb_if  apb0 (.PCLK(clk), .PRESETn(rst_n));
+  apb_if  apb1 (.PCLK(clk), .PRESETn(rst_n));   // master VIP to slave VIP, no RTL
   uart_if u_drv (.clk(clk));
   uart_if u_mon (.clk(clk));
+  spi_if  spi0  (.clk(clk));
+  i2c_if  i2c0  (.clk(clk));
 
   assign u_mon.line = u_drv.line;
 
@@ -32,6 +35,7 @@ module top;
     .PENABLE (apb0.PENABLE),
     .PWRITE  (apb0.PWRITE),
     .PWDATA  (apb0.PWDATA),
+    .PSTRB   (apb0.PSTRB),
     .PRDATA  (apb0.PRDATA),
     .PREADY  (apb0.PREADY),
     .PSLVERR (apb0.PSLVERR)
@@ -39,8 +43,11 @@ module top;
 
   initial begin
     uvm_config_db #(virtual apb_if)::set(null, "uvm_test_top", "apb_vif", apb0);
+    uvm_config_db #(virtual apb_if)::set(null, "uvm_test_top", "apb1_vif", apb1);
     uvm_config_db #(virtual uart_if)::set(null, "uvm_test_top", "uart_drv_vif", u_drv);
     uvm_config_db #(virtual uart_if)::set(null, "uvm_test_top", "uart_mon_vif", u_mon);
+    uvm_config_db #(virtual spi_if)::set(null, "uvm_test_top", "spi_vif", spi0);
+    uvm_config_db #(virtual i2c_if)::set(null, "uvm_test_top", "i2c_vif", i2c0);
     run_test();
   end
 

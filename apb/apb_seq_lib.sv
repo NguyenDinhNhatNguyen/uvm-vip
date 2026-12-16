@@ -7,7 +7,7 @@ class apb_base_seq extends uvm_sequence #(apb_item);
   task write(bit [31:0] a, bit [31:0] d, output bit slverr);
     apb_item t = apb_item::type_id::create("t");
     start_item(t);
-    if (!t.randomize() with { addr == a; write == 1; data == d; })
+    if (!t.randomize() with { addr == a; write == 1; data == d; strb == 4'hF; })
       `uvm_fatal(get_name(), "randomize failed")
     finish_item(t);
     slverr = t.slverr;

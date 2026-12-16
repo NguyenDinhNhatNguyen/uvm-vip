@@ -1,4 +1,4 @@
-// Checks the active stream against a memory model of apb_mem_slave, and the passive stream against the active one.
+// Checks the active stream against a memory model (byte writes by PSTRB, PSLVERR at or above err_base), and the passive stream against the active one.
 `uvm_analysis_imp_decl(_act)
 `uvm_analysis_imp_decl(_pas)
 class apb_sb extends uvm_scoreboard;
@@ -8,13 +8,14 @@ class apb_sb extends uvm_scoreboard;
   apb_item     act_q[$], pas_q[$];
   bit [31:0]   model [bit [31:0]];
   int unsigned n_chk, n_err, n_pair;
+  bit [31:0]   err_base = MEM_BYTES;
   function new(string name, uvm_component parent);
     super.new(name, parent);
     act_imp = new("act_imp", this);
     pas_imp = new("pas_imp", this);
   endfunction
   function void write_act(apb_item t);
-    bit        exp_err = (t.addr >= MEM_BYTES);
+    bit        exp_err = (t.addr >= err_base);
     bit [31:0] exp_d   = model.exists(t.addr) ? model[t.addr] : 32'h0;
     n_chk++;
     if (t.slverr != exp_err) begin
@@ -22,7 +23,9 @@ class apb_sb extends uvm_scoreboard;
       `uvm_error("APB_SB", $sformatf("MISMATCHED slverr: EXPECTED %0b ACTUAL %s", exp_err, t.convert2string()))
     end
     else if (t.write) begin
-      if (!exp_err) model[t.addr] = t.data;
+      if (!exp_err)
+        for (int b = 0; b < 4; b++) if (t.strb[b]) exp_d[8*b +: 8] = t.data[8*b +: 8];
+      if (!exp_err) model[t.addr] = exp_d;
     end
     else if (!exp_err && t.data != exp_d) begin
       n_err++;
