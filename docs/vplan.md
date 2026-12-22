@@ -1,6 +1,6 @@
 # uvm-vip verification plan
 
-Rule source for APB: AMBA APB Protocol Specification (ARM IHI 0024C), APB3 and APB4 signals. I2C: NXP UM10204 (7-bit addressing, START, STOP, ACK on the 9th clock, clock stretching). SPI: the usual CPOL/CPHA modes, there is no single standard document. UART frame: start bit, 5 to 8 data bits LSB first, optional even or odd parity, 1 or 2 stop bits.
+Rule source for APB: AMBA APB Protocol Specification (ARM IHI 0024C), APB3 and APB4 signals. I2C: NXP UM10204 (7-bit and 10-bit addressing, START, STOP, ACK on the 9th clock, clock stretching). SPI: the usual CPOL/CPHA modes, there is no single standard document. UART frame: start bit, 5 to 8 data bits LSB first, optional even or odd parity, 1 or 2 stop bits.
 
 Priority: P0 must, P1 should, P2 could. Status is from the last regression run (see README).
 
@@ -14,7 +14,7 @@ Priority: P0 must, P1 should, P2 could. Status is from the last regression run (
 | A4 | Setup is always followed by access, PENABLE low after the transfer | all APB runs | `A_SETUP_TO_ACCESS`, `A_PENABLE_NEEDS_PSEL`, `A_PENABLE_LOW_AFTER` | none | P0 | Done |
 | A5 | Address, direction and write data stable during the transfer | all APB runs, BUG=1 | `A_STABLE_SETUP`, `A_STABLE_WAIT` | none | P0 | Done |
 | A6 | Passive agent reports the same transfers as the active one | `vip_apb_test` | `apb_sb` active vs passive pairs | none | P0 | Done |
-| A7 | Driver timeout when PREADY never comes | none yet | `apb_driver` uvm_error | none | P1 | Not started |
+| A7 | Driver timeout when PREADY never comes, then a normal transfer | `vip_apb_slave_test` (slave answers after more clocks than `ready_timeout`) | `apb_driver` uvm_error, `vip_timeout_catcher` expects exactly one | none | P1 | Done |
 | A8 | Back-to-back transfers without an idle clock | `vip_apb_test`, `vip_apb_slave_test` (items with `idle = 0`) | `A_SETUP_TO_ACCESS`, `apb_sb` | `cp_b2b`, `C_BACK2BACK` | P1 | Done |
 | A9 | APB4: PSTRB low on reads, PSTRB and PPROT stable during the transfer | all APB runs | `A_STRB_READ`, `A_STABLE_SETUP`, `A_STABLE_WAIT` | `cp_strb`, `C_PART_STRB` | P0 | Done |
 | A10 | Partial-strobe writes change only the enabled bytes | `vip_apb_test`, `vip_apb_slave_test`, BUG=6 | `apb_sb` byte-lane model | `cp_strb` | P0 | Done |
@@ -30,7 +30,7 @@ Priority: P0 must, P1 should, P2 could. Status is from the last regression run (
 | U3 | Injected parity error is reported | `vip_uart_test` (20 percent of frames) | same | `cp_err` | P0 | Done |
 | U4 | Injected stop-bit error is reported as framing error | `vip_uart_test` | same | `cp_err` | P0 | Done |
 | U5 | Passive monitor with a wrong baud mismatches | BUG=3 | `uart_chk_p` | none | P1 | Done |
-| U6 | Start-bit glitch shorter than half a bit is ignored | none yet | `uart_monitor` | none | P2 | Not started |
+| U6 | Start-bit glitch shorter than half a bit is ignored | `vip_uart_test` (`glitch_clks` before a frame) | `uart_monitor`, `uart_chk_a`, `uart_chk_p` | none | P2 | Done |
 
 ## SPI agent
 
@@ -50,7 +50,8 @@ Priority: P0 must, P1 should, P2 could. Status is from the last regression run (
 | I3 | Repeated START between transfers | `vip_i2c_test` steps 2, 4, 5 | `i2c_monitor`, `i2c_sb` | `cp_rs`, `C_START` | P0 | Done |
 | I4 | Slave clock stretching, the master waits for SCL high | `vip_i2c_test` step 5 | `i2c_sb` | `C_STRETCH` | P1 | Done |
 | I5 | START or STOP only between bytes | all I2C runs, BUG=5 | `i2c_monitor` error "inside a byte" | `C_STOP` | P0 | Done |
-| I6 | 10-bit addressing, multi-master arbitration | none | none | none | P2 | Not started |
+| I6 | 10-bit addressing: write, read with repeated START, wrong address | `vip_i2c_test` (`ten_bit = 1` part) | `i2c_sb`, `i2c_monitor` | `cp_ten`, `cx_ten_rw` | P2 | Done |
+| I7 | Multi-master arbitration | none, the VIP has one master | none | none | P2 | Not started |
 
 ## Bug-injection runs
 

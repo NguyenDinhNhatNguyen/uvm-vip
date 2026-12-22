@@ -31,6 +31,14 @@ class vip_uart_test extends vip_base_test;
           end
       checkpoint($sformatf("24 frame formats at %0d clocks per bit, 6 frames each", cpbs[c]), b);
     end
+
+    b = errs_all();
+    r = uart_rand_seq::type_id::create("r");
+    r.n          = 40;
+    r.glitch_max = uart_a_cfg.clks_per_bit / 2 - 1;
+    r.start(env.uart_a.sequencer);
+    repeat (2 * uart_a_cfg.clks_per_bit) @(posedge uart_a_cfg.vif.clk);
+    checkpoint("low pulses shorter than half a bit before 40 frames are ignored", b);
     phase.drop_objection(this);
   endtask
 endclass

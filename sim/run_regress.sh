@@ -34,7 +34,7 @@ for t in $TESTS; do
       r=FAIL; fails=$((fails + 1)); echo "$FIRST|$t seed $s" >> logs/failures.txt
       SEED="$s" WAVE=1 ./run_questa.sh "$t" > "logs/${t}_s${s}_wave.log" 2>&1 && mv vsim.wlf "logs/${t}_s${s}.wlf"
     fi
-    printf "%-20s %-12s %-6s %s\n" "$t" "$s" "-" "$r"
+    printf "%-20s %-12s %-6s %s  (%s)\n" "$t" "$s" "-" "$r" "$(grep -m1 '^assertions:' "logs/${t}_s${s}_b0.log")"
   done
 done
 for b in $BUGS; do

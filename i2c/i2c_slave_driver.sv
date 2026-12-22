@@ -11,6 +11,7 @@ class i2c_slave_driver extends uvm_driver #(i2c_item);
   bit [7:0]      ptr;
   event          start_ev, stop_ev;
   bit            got_start;   // the last bus condition was a START
+  bit            addressed;   // 10-bit: our full address was received and no STOP since then
   bit            p_scl, c_scl;   // SCL at the previous and the current clock, for edge detection
   function new(string name, uvm_component parent);
     super.new(name, parent);
@@ -52,6 +53,7 @@ class i2c_slave_driver extends uvm_driver #(i2c_item);
         end
         else begin
           got_start = 0;
+          addressed = 0;
           -> stop_ev;
         end
       pscl = vif.SCL;
@@ -101,10 +103,18 @@ class i2c_slave_driver extends uvm_driver #(i2c_item);
     p_scl = vif.SCL;
     c_scl = vif.SCL;
     recv_byte(a);
-    if (a[7:1] != cfg.slave_addr) begin
+    if (cfg.ten_bit ? (a[7:1] != {5'b11110, cfg.slave_addr[9:8]} || (a[0] && !addressed)) : (a[7:1] != cfg.slave_addr[6:0])) begin
+      addressed = 0;
       wait (0);   // not for us: stay off the bus until START or STOP
     end
     ack();
+    if (cfg.ten_bit && !a[0]) begin
+      stretch();
+      recv_byte(d);
+      addressed = (d == cfg.slave_addr[7:0]);
+      if (!addressed) wait (0);
+      ack();
+    end
     if (!a[0]) begin
       stretch();
       forever begin

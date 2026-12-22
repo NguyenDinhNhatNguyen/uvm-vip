@@ -84,7 +84,15 @@ class i2c_master_driver extends uvm_driver #(i2c_item);
     bit [7:0]  d;
     bit [7:0]  wr[$] = t.data;
     send_start();
-    send_byte({t.addr, t.rw}, ack);
+    if (t.ten_bit) begin
+      send_byte({5'b11110, t.addr[9:8], 1'b0}, ack);
+      if (ack) send_byte(t.addr[7:0], ack);
+      if (ack && t.rw) begin
+        send_start();
+        send_byte({5'b11110, t.addr[9:8], 1'b1}, ack);
+      end
+    end
+    else send_byte({t.addr[6:0], t.rw}, ack);
     t.addr_ack  = ack;
     t.data_nack = 0;
     t.data.delete();

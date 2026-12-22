@@ -26,20 +26,29 @@ class vip_i2c_test extends vip_base_test;
     if (bug == 5) i2c_slave_driver::type_id::set_type_override(i2c_bad_slave_driver::get_type());
     env4 = vip_i2c_env::type_id::create("env4", this);
   endfunction
-  task xfer(bit [6:0] a, bit r, bit [7:0] w[$], int unsigned nrd, bit rs);
+  task xfer(bit [9:0] a, bit r, bit [7:0] w[$], int unsigned nrd, bit rs, bit ten = 0);
     i2c_one_seq s = i2c_one_seq::type_id::create("s");
-    s.a = a; s.r = r; s.wdata = w; s.nrd = nrd; s.end_rs = rs;
+    s.ten = ten; s.a = a; s.r = r; s.wdata = w; s.nrd = nrd; s.end_rs = rs;
     s.start(env4.i2c_m.sequencer);
   endtask
   task rand_mix(int unsigned n);
     bit [7:0] w[$];
     for (int k = 0; k < n; k++) begin
-      bit [6:0] a = ($urandom_range(99) < 20) ? 7'h51 : s_cfg.slave_addr;
-      bit       r = $urandom_range(1);
+      bit       ten = s_cfg.ten_bit;
+      bit [9:0] a   = s_cfg.slave_addr;
+      bit       r   = $urandom_range(1);
+      if ($urandom_range(99) < 20) begin
+        if (!ten) a = 10'h051;
+        else case ($urandom_range(2))
+          0: a[0] = !a[0];                     // the low byte is wrong
+          1: a[9] = !a[9];                     // the first byte is wrong
+          2: begin ten = 0; a = a[6:0]; end    // 7-bit address
+        endcase
+      end
       w.delete();
       if (!r) repeat ($urandom_range(5)) w.push_back($urandom);
       // the last transfer ends with a STOP, so the monitor closes it before the next phase
-      xfer(a, r, w, r ? $urandom_range(6, 1) : 0, (k < n - 1) ? $urandom_range(1) : 0);
+      xfer(a, r, w, r ? $urandom_range(6, 1) : 0, (k < n - 1) ? $urandom_range(1) : 0, ten);
     end
   endtask
   task run_phase(uvm_phase phase);
@@ -70,6 +79,23 @@ class vip_i2c_test extends vip_base_test;
     rand_mix(20);
     s_cfg.stretch = 0;
     checkpoint("20 random transfers with the slave stretching SCL for 7 clocks after each ACK", b);
+
+    b = errs_all();
+    s_cfg.ten_bit         = 1;
+    s_cfg.slave_addr      = 10'h2A7;
+    env4.i2c_chk.ten_bit    = 1;
+    env4.i2c_chk.slave_addr = 10'h2A7;
+    xfer(10'h2A7, 0, '{8'h20, 8'h12, 8'h34, 8'h56}, 0, 0, 1);
+    xfer(10'h2A7, 0, '{8'h20}, 0, 1, 1);
+    xfer(10'h2A7, 1, '{}, 3, 0, 1);
+    checkpoint("10-bit address 0x2A7: write, then pointer, repeated START and read back", b);
+
+    b = errs_all();
+    rand_mix(40);
+    s_cfg.stretch = 7;
+    rand_mix(20);
+    s_cfg.stretch = 0;
+    checkpoint("60 random transfers to the 10-bit slave, 20 percent to a wrong or 7-bit address, 20 with stretching", b);
 
     repeat (20) @(posedge m_cfg.vif.clk);
     phase.drop_objection(this);

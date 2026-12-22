@@ -20,7 +20,9 @@ v -sv "$R/selftest/apb_mem_slave.sv" "$R/selftest/top.sv"
 grep -q "^\*\* Error" compile.log && { echo "COMPILE FAILED, see compile.log"; exit 1; }
 vopt +acc top -o vopt_top > /dev/null 2>&1
 DO="cov.do"; [ "${WAVE:-0}" = 1 ] && DO="wave.do"
-vsim -c -coverage -sv_seed "${SEED:-random}" vopt_top -do "$DO" "+UVM_TESTNAME=$TEST" "+BUG=${BUG:-0}" "$@" 2>&1 | tee run.log
+rm -f top.ucdb
+vsim -c -coverage -assertdebug -sv_seed "${SEED:-random}" vopt_top -do "assertion pass -log off -enable -r /*; do $DO" "+UVM_TESTNAME=$TEST" "+BUG=${BUG:-0}" "$@" 2>&1 | tee run.log
 echo "---- summary ($TEST)"
 grep -E "CHECKPOINT|summary|TEST (PASSED|FAILED)|UVM_(WARNING|ERROR|FATAL) :" run.log | sed 's|.*\] ||'
 echo "simulator errors (assertion failures): $(grep -c "^# \*\* Error" run.log)"
+vcover report -assert -details top.ucdb 2>/dev/null | awk '/^\//{a=$1} /\([0-9]+\) +[0-9]+ +[0-9]+ *$/{n++; if ($NF==0) {m++; z=z" "a}} END{printf "assertions: %d, never passed: %d%s\n", n, m, (m ? " (" substr(z,2) ")" : "")}'

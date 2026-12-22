@@ -37,7 +37,7 @@ Per agent:
 - APB slave: create `apb_slave_agent` with `c.min_wait`, `c.max_wait` and `c.err_base`. It answers from a sparse memory, so a DUT that is an APB master can be tested without a real slave.
 - uvm_reg: `apb_reg_adapter` turns register accesses into APB items, byte enables go to `strb`. Use explicit prediction: a `uvm_reg_predictor` with this adapter on the monitor `ap` (see `selftest/vip_reg_test.sv`).
 - SPI: set `cpol`, `cpha`, `lsb_first` and `half_period` (at least 2, the slave driver works on the clock of `spi_if`). `is_master = 0` makes the active agent a slave that shifts out the item's `miso`.
-- I2C: connect the DUT open-drain outputs to `SCL` and `SDA` of `i2c_if` (`assign SDA = dut_sda_oe ? 1'b0 : 1'bz;`). `is_master = 1` drives transfers from items, `is_master = 0` answers at `slave_addr` from a 256-byte memory, `stretch` holds SCL low after each ACK.
+- I2C: connect the DUT open-drain outputs to `SCL` and `SDA` of `i2c_if` (`assign SDA = dut_sda_oe ? 1'b0 : 1'bz;`). `is_master = 1` drives transfers from items (`ten_bit = 1` in the item for a 10-bit address), `is_master = 0` answers at `slave_addr` from a 256-byte memory, `stretch` holds SCL low after each ACK.
 
 ## Self-test
 
@@ -98,7 +98,7 @@ Questa 10.2c, UVM 1.1d. Last regression (`sim/regress_final.txt`): 30 of 30 norm
 
 ## Not supported yet
 
-UART flow control (RTS/CTS), break detection. I2C 10-bit addresses, multi-master arbitration, clock stretching by the master side. SPI with several slaves on one bus (one `CS_n` only).
+UART flow control (RTS/CTS), break detection. I2C multi-master arbitration, clock stretching by the master side. SPI with several slaves on one bus (one `CS_n` only).
 
 ## License
 

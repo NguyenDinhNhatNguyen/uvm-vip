@@ -5,7 +5,8 @@ class i2c_cfg extends uvm_object;
   bit                     has_cov     = 1;
   bit                     is_master   = 1;      // active agent: 1 master driver, 0 slave responder
   int unsigned            half_period = 5;      // clk cycles per SCL half period, at least 2
-  bit [6:0]               slave_addr  = 7'h50;  // slave responder: its 7-bit address
+  bit                     ten_bit     = 0;      // slave responder: answers a 10-bit address
+  bit [9:0]               slave_addr  = 10'h050; // slave responder: its address, bits 6:0 when ten_bit = 0
   int unsigned            stretch     = 0;      // slave responder: clocks it holds SCL low after each ACK
   function new(string name = "i2c_cfg");
     super.new(name);

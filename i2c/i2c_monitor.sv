@@ -6,6 +6,7 @@ class i2c_monitor extends uvm_monitor;
   virtual i2c_if vif;
   uvm_analysis_port #(i2c_item) ap;
   int unsigned   n_start, n_stop, n_rs;
+  i2c_item       hold;       // 10-bit address phase without data: part of a read when the next transfer is one
   function new(string name, uvm_component parent);
     super.new(name, parent);
   endfunction
@@ -46,7 +47,7 @@ class i2c_monitor extends uvm_monitor;
       psda = vif.SDA;
     end
   endtask
-  // bits: 9 per byte. Byte 0 is the address. For a read, data bytes follow after the address ACK.
+  // bits: 9 per byte. Byte 0 is the address, byte 1 the low part of a 10-bit one in a write. The data bytes follow.
   function void finish(bit bits[$], bit rs);
     i2c_item     t;
     int unsigned nb = bits.size() / 9;
@@ -56,14 +57,26 @@ class i2c_monitor extends uvm_monitor;
     for (int k = 0; k < nb; k++) begin
       for (int i = 0; i < 8; i++) b[7 - i] = bits[9 * k + i];
       if (k == 0) begin
-        t.addr     = b[7:1];
+        t.ten_bit  = (b[7:3] == 5'b11110);
+        t.addr     = t.ten_bit ? {b[2:1], 8'h00} : b[7:1];
         t.rw       = b[0];
         t.addr_ack = !bits[8];
+        if (t.ten_bit && t.rw && hold != null) t.addr[7:0] = hold.addr[7:0];
+      end
+      else if (k == 1 && t.ten_bit && !t.rw) begin
+        t.addr[7:0] = b;
+        t.addr_ack  = t.addr_ack && !bits[17];
       end
       else t.data.push_back(b);
     end
     t.rs     = rs;
     t.n_read = t.rw ? t.data.size() : 0;
+    if (hold != null && !(t.ten_bit && t.rw && t.addr[9:8] == hold.addr[9:8])) publish(hold);
+    hold = null;
+    if (t.ten_bit && !t.rw && t.addr_ack && t.data.size() == 0 && rs) hold = t;
+    else publish(t);
+  endfunction
+  function void publish(i2c_item t);
     `uvm_info(get_name(), t.convert2string(), UVM_HIGH)
     ap.write(t);
   endfunction

@@ -8,7 +8,8 @@ class i2c_sb extends uvm_scoreboard;
   uvm_analysis_imp_i2c_mst #(i2c_item, i2c_sb) mst_imp;
   uvm_analysis_imp_i2c_mon #(i2c_item, i2c_sb) mon_imp;
   i2c_item     m_q[$], p_q[$];
-  bit [6:0]    slave_addr = 7'h50;
+  bit          ten_bit;
+  bit [9:0]    slave_addr = 10'h050;
   bit [7:0]    mem [256];
   bit [7:0]    ptr;
   int unsigned n_chk, n_err;
@@ -32,8 +33,8 @@ class i2c_sb extends uvm_scoreboard;
       n_chk++;
       if (!m.compare(p))
         error($sformatf("MISMATCHED transfer %0d: MASTER %s MONITOR %s", n_chk, m.convert2string(), p.convert2string()));
-      if (p.addr_ack != (p.addr == slave_addr))
-        error($sformatf("transfer %0d: address ACK EXPECTED %0b ACTUAL %s", n_chk, p.addr == slave_addr, p.convert2string()));
+      if (p.addr_ack != (p.ten_bit == ten_bit && p.addr == slave_addr))
+        error($sformatf("transfer %0d: address ACK EXPECTED %0b ACTUAL %s", n_chk, p.ten_bit == ten_bit && p.addr == slave_addr, p.convert2string()));
       if (m.data_nack)
         error($sformatf("transfer %0d: the slave did not acknowledge a data byte: %s", n_chk, m.convert2string()));
       if (!p.addr_ack) continue;
