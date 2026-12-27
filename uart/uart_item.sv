@@ -12,8 +12,10 @@ class uart_item extends uvm_sequence_item;
   int unsigned      data_bits;
   uart_parity_e     parity;
   int unsigned      stop_bits;
+`ifndef IVL_UVM
   constraint c_err  { soft bad_parity == 0; soft bad_stop == 0; soft glitch_clks == 0; }
   constraint c_idle { soft idle_bits inside {[0:2]}; }
+`endif  // IVL_UVM
   function new(string name = "uart_item");
     super.new(name);
   endfunction
