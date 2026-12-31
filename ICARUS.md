@@ -6,7 +6,7 @@ Only the UART VIP is ported so far. APB, SPI and I2C are not (see [Porting the n
 
 ## Run it
 
-You need a current Icarus Verilog (`iverilog -V` must say `devel`) and a checkout of IVL_UVM.
+You need a current Icarus Verilog (`iverilog -V` must say `devel`, 3d9bdcc or later) and a checkout of IVL_UVM.
 
 ```
 cd sim
