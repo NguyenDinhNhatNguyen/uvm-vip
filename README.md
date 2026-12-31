@@ -83,11 +83,11 @@ WAVE=1 SEED=1 ./run_questa.sh vip_apb_test  # keeps vsim.wlf
 
 `run_regress.sh` prints a PASS/FAIL table. A failing seed is run again with `WAVE=1` and its waveform is kept in `sim/logs/`. Failures are grouped by their first error message.
 
-The UART VIP also runs on the open-source Icarus Verilog simulator with IVL_UVM, see [ICARUS.md](ICARUS.md).
+The UART VIP also runs on the open-source Icarus Verilog simulator with IVL_UVM, see [ICARUS.md](ICARUS.md). Note that a recent devel version of Icarus is required: 3d9bdcc or later.
 
 ## Results
 
-Questa 10.2c, UVM 1.1d. Last regression (`sim/regress_final.txt`): 30 of 30 normal runs PASS (6 tests, 5 random seeds each), 7 of 7 bug runs CAUGHT. Covergroup coverage 100 percent for `apb_cov`, `uart_cov`, `spi_cov` and `i2c_cov`, from the 30 normal runs merged with `vcover merge` (`run_regress.sh` keeps one `.ucdb` per run in `sim/logs/`). Not tested with other simulators.
+Questa 10.2c, UVM 1.1d. Last regression (`sim/regress_final.txt`): 30 of 30 normal runs PASS (6 tests, 5 random seeds each), 7 of 7 bug runs CAUGHT. Covergroup coverage 100 percent for `apb_cov`, `uart_cov`, `spi_cov` and `i2c_cov`, from the 30 normal runs merged with `vcover merge` (`run_regress.sh` keeps one `.ucdb` per run in `sim/logs/`).
 
 ## Explain it
 
