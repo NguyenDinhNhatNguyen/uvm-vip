@@ -1,7 +1,7 @@
 //***************************************************************************************************************
 // UART-only self-test for Icarus Verilog with IVL_UVM (https://github.com/AsFigo/ivl_uvm).
 // Same idea as vip_uart_test: an active uart_agent drives a line that is looped to a passive uart_agent, and
-// the author's uart_sb compares what was sent with what each monitor saw. Not used by the Questa flow.
+// the original author's (NguyenDinhNhatNguyen) uart_sb compares what was sent with what each monitor saw. Not used by the Questa flow.
 // The cfg handles are copied into locals before use, as Icarus cannot read through two class handles.
 //***************************************************************************************************************
 package uart_icarus_pkg;
