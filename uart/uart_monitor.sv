@@ -15,6 +15,40 @@ class uart_monitor extends uvm_monitor;
       `uvm_fatal(get_name(), "No uart_cfg with a vif in the config db (key \"cfg\")")
     vif = cfg.vif;
   endfunction
+`ifdef IVL_UVM
+  task run_phase(uvm_phase phase);
+    uart_item t;
+    uart_cfg c;
+    int unsigned cpb, nb, sb;
+    uart_parity_e par;
+    bit [7:0] d;
+    forever begin
+      do @(posedge vif.clk); while (vif.line !== 1'b1);   // iff is not supported
+      do @(posedge vif.clk); while (vif.line !== 1'b0);
+      c = cfg;                                            // a field of cfg is not read directly
+      cpb = c.clks_per_bit; nb = c.data_bits; par = c.parity; sb = c.stop_bits;
+      repeat (cpb / 2 - 1) @(posedge vif.clk);
+      if (vif.line !== 1'b0) continue;   // glitch, not a start bit
+      t = uart_item::type_id::create("t");
+      void'(t.begin_tr());               // begin time: middle of the start bit
+      t.data_bits = nb; t.parity = par; t.stop_bits = sb;
+      d = 0;                             // a bit of t.data cannot be assigned, so the bits are collected in d
+      for (int i = 0; i < nb; i++) begin
+        repeat (cpb) @(posedge vif.clk);
+        d[i] = vif.line;
+      end
+      t.data = d;
+      if (par != PAR_NONE) begin
+        repeat (cpb) @(posedge vif.clk);
+        t.parity_err = (vif.line !== uart_parity_bit(t.data, nb, par));
+      end
+      repeat (cpb) @(posedge vif.clk);
+      t.frame_err = (vif.line !== 1'b1);
+      `uvm_info(get_name(), t.convert2string(), UVM_HIGH)
+      ap.write(t);
+    end
+  endtask
+`else  // IVL_UVM
   task run_phase(uvm_phase phase);
     uart_item t;
     int unsigned cpb, nb, sb;
@@ -42,4 +76,5 @@ class uart_monitor extends uvm_monitor;
       ap.write(t);
     end
   endtask
+`endif  // IVL_UVM
 endclass

@@ -11,12 +11,24 @@ class uart_cfg extends uvm_object;
     super.new(name);
   endfunction
   function void check();
+`ifdef IVL_UVM
+    if (clks_per_bit < 4 || data_bits < 5 || data_bits > 8 || (stop_bits != 1 && stop_bits != 2))
+`else  // IVL_UVM
     if (clks_per_bit < 4 || !(data_bits inside {[5:8]}) || !(stop_bits inside {1, 2}))
+`endif  // IVL_UVM
       `uvm_fatal(get_name(), $sformatf("bad uart_cfg: %s", convert2string()))
   endfunction
+`ifdef IVL_UVM
+  function string convert2string();
+    uart_parity_e p;
+    p = parity;
+    return $sformatf("clks_per_bit=%0d data_bits=%0d parity=%s stop_bits=%0d", clks_per_bit, data_bits, p.name(), stop_bits);
+  endfunction
+`else  // IVL_UVM
   function string convert2string();
     return $sformatf("clks_per_bit=%0d data_bits=%0d parity=%s stop_bits=%0d", clks_per_bit, data_bits, parity.name(), stop_bits);
   endfunction
+`endif  // IVL_UVM
 endclass
 
 // parity bit value for the data, before any error injection

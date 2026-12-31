@@ -1,6 +1,7 @@
 class uart_cov extends uvm_subscriber #(uart_item);
   `uvm_component_utils(uart_cov)
   uart_item t;
+`ifndef IVL_UVM
   covergroup cg;
     cp_bits:   coverpoint t.data_bits { bins b[] = {[5:8]}; }
     cp_parity: coverpoint t.parity;
@@ -9,12 +10,17 @@ class uart_cov extends uvm_subscriber #(uart_item);
     cp_data:   coverpoint (t.data == 0 ? 0 : t.data == (8'hFF >> (8 - t.data_bits)) ? 2 : 1) { bins zero = {0}; bins mid = {1}; bins ones = {2}; }
     cx_format: cross cp_bits, cp_parity, cp_stop;
   endgroup
+`endif  // IVL_UVM
   function new(string name, uvm_component parent);
     super.new(name, parent);
+`ifndef IVL_UVM
     cg = new();
+`endif  // IVL_UVM
   endfunction
   function void write(uart_item t);
     this.t = t;
+`ifndef IVL_UVM
     cg.sample();
+`endif  // IVL_UVM
   endfunction
 endclass

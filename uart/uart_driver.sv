@@ -22,10 +22,48 @@ class uart_driver extends uvm_driver #(uart_item);
       seq_item_port.item_done();
     end
   endtask
+`ifdef IVL_UVM
+  task bit_out(bit b);
+    uart_cfg c;
+    c = cfg;
+    vif.line <= b;
+    repeat (c.clks_per_bit) @(posedge vif.clk);
+  endtask
+`else  // IVL_UVM
   task bit_out(bit b);
     vif.line <= b;
     repeat (cfg.clks_per_bit) @(posedge vif.clk);
   endtask
+`endif  // IVL_UVM
+`ifdef IVL_UVM
+  task drive(uart_item t);
+    uart_item s;
+    uart_cfg  c;
+    c = cfg;
+    cfg.check();
+    @(posedge vif.clk);
+    if (t.glitch_clks > 0) begin
+      vif.line <= 1'b0;
+      repeat (t.glitch_clks) @(posedge vif.clk);
+      bit_out(1);
+    end
+    bit_out(0);
+    for (int i = 0; i < c.data_bits; i++) bit_out(t.data[i]);
+    if (c.parity != PAR_NONE) bit_out(uart_parity_bit(t.data, c.data_bits, c.parity) ^ t.bad_parity);
+    bit_out(!t.bad_stop);
+    if (c.stop_bits == 2) bit_out(1);
+    vif.line <= 1'b1;
+    repeat (t.idle_bits * c.clks_per_bit) @(posedge vif.clk);
+    s = uart_item::type_id::create("s");
+    s.data       = t.data & ((1 << c.data_bits) - 1);
+    s.parity_err = t.bad_parity && c.parity != PAR_NONE;
+    s.frame_err  = t.bad_stop;
+    s.data_bits  = c.data_bits;
+    s.parity     = c.parity;
+    s.stop_bits  = c.stop_bits;
+    sent_ap.write(s);
+  endtask
+`else  // IVL_UVM
   task drive(uart_item t);
     uart_item s;
     cfg.check();
@@ -51,4 +89,5 @@ class uart_driver extends uvm_driver #(uart_item);
     s.stop_bits  = cfg.stop_bits;
     sent_ap.write(s);
   endtask
+`endif  // IVL_UVM
 endclass
