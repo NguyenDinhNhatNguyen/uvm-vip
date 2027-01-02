@@ -28,7 +28,7 @@ flowchart LR
     BUS -->|"passive monitor"| ASB
     BUS -->|"passive monitor"| REG["register model<br/>mirror check"]
   end
-  subgraph UART["vip_uart_test"]
+  subgraph UART["vip_uart_test, vip_uart_flow_test"]
     UD["UART driver"] --> LINE["uart_if line"]
     LINE --> UMA["active monitor"]
     LINE --> UMP["passive monitor"]
@@ -48,7 +48,7 @@ flowchart LR
   end
 ```
 
-`BUG=1` to `BUG=6` swap in a faulty driver with a factory override, or fault the slave, and each run must be caught (table below).
+`BUG=1` to `BUG=8` swap in a faulty driver with a factory override, fault the slave, or set a wrong configuration, and each run must be caught (table below).
 
 ## Use it in a testbench
 
