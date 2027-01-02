@@ -1,6 +1,7 @@
-// Slave responder: takes one item per transfer, waits for CS_n low, shifts item.miso out and item.mosi in.
+// Slave responder: takes one item per transfer, waits for its select (cfg.slave_id), shifts item.miso out and item.mosi in.
 // It runs on `clk` and sees an SCLK edge one clock after it happens, so MISO changes one clock after the master's edge.
-// is_leading() is virtual so a test can inject an edge bug.
+// MISO is released (Z) while the slave is not selected.
+// is_leading() and miso_on() are virtual so a test can inject an edge bug or a MISO that is not released.
 class spi_slave_driver extends uvm_driver #(spi_item);
   `uvm_component_utils(spi_slave_driver)
   spi_cfg        cfg;
@@ -24,7 +25,11 @@ class spi_slave_driver extends uvm_driver #(spi_item);
   endfunction
   task run_phase(uvm_phase phase);
     spi_item req;
-    vif.MISO <= 0;
+    if (cfg.slave_id > 7) `uvm_fatal(get_name(), $sformatf("slave_id %0d, expected 0 to 7", cfg.slave_id))
+    vif.miso_q[cfg.slave_id] <= 0;
+    fork
+      drive_oe();
+    join_none
     forever begin
       seq_item_port.get_next_item(req);
       respond(req);
@@ -32,30 +37,41 @@ class spi_slave_driver extends uvm_driver #(spi_item);
       seq_item_port.item_done();
     end
   endtask
+  virtual function bit miso_on(bit selected);
+    return selected;
+  endfunction
+  // follows the select without waiting for the clock
+  task drive_oe();
+    forever begin
+      vif.miso_oe[cfg.slave_id] = miso_on(vif.sel_n[cfg.slave_id] === 1'b0);
+      @(vif.sel_n);
+    end
+  endtask
   task respond(spi_item t);
     bit [31:0]   rx = 0;
     int unsigned k = 0;
     bit          prev;
-    @(posedge vif.clk iff vif.CS_n === 1'b0);
+    @(posedge vif.clk iff vif.sel_n[cfg.slave_id] === 1'b0);
     prev = vif.SCLK;
-    if (!cfg.cpha) vif.MISO <= t.miso[pos(0, t.bits)];
+    if (!cfg.cpha) vif.miso_q[cfg.slave_id] <= t.miso[pos(0, t.bits)];
     forever begin
       @(posedge vif.clk);
-      if (vif.CS_n !== 1'b0) break;
+      if (vif.sel_n[cfg.slave_id] !== 1'b0) break;
       if (vif.SCLK !== prev) begin
         if (is_leading(prev)) begin
           if (!cfg.cpha) begin if (k < t.bits) rx[pos(k, t.bits)] = vif.MOSI; end
-          else if (k < t.bits) vif.MISO <= t.miso[pos(k, t.bits)];
+          else if (k < t.bits) vif.miso_q[cfg.slave_id] <= t.miso[pos(k, t.bits)];
         end
         else begin
           if (cfg.cpha) begin if (k < t.bits) rx[pos(k, t.bits)] = vif.MOSI; end
           k++;
-          if (!cfg.cpha && k < t.bits) vif.MISO <= t.miso[pos(k, t.bits)];
+          if (!cfg.cpha && k < t.bits) vif.miso_q[cfg.slave_id] <= t.miso[pos(k, t.bits)];
         end
         prev = vif.SCLK;
       end
     end
-    t.mosi = rx;
-    vif.MISO <= 0;
+    t.mosi  = rx;
+    t.slave = cfg.slave_id;
+    vif.miso_q[cfg.slave_id] <= 0;
   endtask
 endclass

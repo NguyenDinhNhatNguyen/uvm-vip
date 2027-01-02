@@ -1,5 +1,6 @@
 // Three views of each transfer must agree: the master driver (mosi sent, miso received), the slave driver
-// (miso sent, mosi received) and the passive monitor on the bus.
+// (miso sent, mosi received) and the passive monitor on the bus. One scoreboard per slave: master items for
+// another slave are not looked at.
 `uvm_analysis_imp_decl(_mst)
 `uvm_analysis_imp_decl(_slv)
 `uvm_analysis_imp_decl(_mon)
@@ -10,13 +11,14 @@ class spi_sb extends uvm_scoreboard;
   uvm_analysis_imp_mon #(spi_item, spi_sb) mon_imp;
   spi_item     m_q[$], s_q[$], p_q[$];
   int unsigned n_chk, n_err;
+  int unsigned slave_id = 0;
   function new(string name, uvm_component parent);
     super.new(name, parent);
     mst_imp = new("mst_imp", this);
     slv_imp = new("slv_imp", this);
     mon_imp = new("mon_imp", this);
   endfunction
-  function void write_mst(spi_item t); m_q.push_back(t); check(); endfunction
+  function void write_mst(spi_item t); if (t.slave != slave_id) return; m_q.push_back(t); check(); endfunction
   function void write_slv(spi_item t); s_q.push_back(t); check(); endfunction
   function void write_mon(spi_item t); p_q.push_back(t); check(); endfunction
   function void check();

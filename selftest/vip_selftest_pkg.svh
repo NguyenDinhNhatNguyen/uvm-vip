@@ -6,7 +6,8 @@
 // 3 passive UART monitor uses a wrong baud (clks_per_bit + 25 percent), a testbench config bug,
 // 4 SPI slave shifts on the wrong edges, 5 I2C slave releases SDA late after an ACK,
 // 6 APB slave agent ignores PSTRB (factory overrides), 7 UART driver ignores cts_n,
-// 8 UART break one bit time too short.
+// 8 UART break one bit time too short, 9 SPI slave 1 never releases MISO, 10 SPI master selects two slaves
+// (factory overrides).
 //***************************************************************************************************************
 package vip_selftest_pkg;
 
@@ -22,6 +23,8 @@ package vip_selftest_pkg;
   `include "apb_bad_driver.sv"
   `include "apb_bad_slave_driver.sv"
   `include "spi_bad_slave_driver.sv"
+  `include "spi_stuck_slave_driver.sv"
+  `include "spi_two_cs_driver.sv"
   `include "spi_sb.sv"
   `include "i2c_bad_slave_driver.sv"
   `include "i2c_sb.sv"
@@ -34,6 +37,7 @@ package vip_selftest_pkg;
   `include "vip_env.sv"
   `include "vip_slave_env.sv"
   `include "vip_spi_env.sv"
+  `include "vip_spi_multi_env.sv"
   `include "vip_i2c_env.sv"
   `include "vip_base_test.sv"
   `include "vip_timeout_catcher.sv"
@@ -43,6 +47,7 @@ package vip_selftest_pkg;
   `include "vip_reg_test.sv"
   `include "vip_apb_slave_test.sv"
   `include "vip_spi_test.sv"
+  `include "vip_spi_multi_test.sv"
   `include "vip_i2c_test.sv"
 
 endpackage

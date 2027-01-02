@@ -3,7 +3,8 @@ class spi_cfg extends uvm_object;
   virtual spi_if          vif;
   uvm_active_passive_enum is_active   = UVM_ACTIVE;
   bit                     has_cov     = 1;
-  bit                     is_master   = 1;   // active agent: 1 drives SCLK, CS_n, MOSI; 0 answers on MISO
+  bit                     is_master   = 1;   // active agent: 1 drives SCLK, the selects, MOSI; 0 answers on MISO
+  int unsigned            slave_id    = 0;   // 0 to 7: the select a slave agent answers to, or a passive agent watches
   bit                     cpol        = 0;
   bit                     cpha        = 0;
   bit                     lsb_first   = 0;

@@ -46,6 +46,10 @@ Priority: P0 must, P1 should, P2 could. Status is from the last regression run (
 | S2 | 1 to 32 bits, MSB or LSB first | `vip_spi_test` | `spi_sb` | `cp_bits`, `cx_mode_bits` | P0 | Done |
 | S3 | SCLK at its idle level when CS_n falls and rises | all SPI runs | `A_SCLK_IDLE` | `C_SELECT` | P1 | Done |
 | S4 | No X on MOSI or MISO while selected | all SPI runs | `A_NO_X_DATA` | none | P1 | Done |
+| S5 | Slaves 0, 1 and 7 on one bus, every order of two in a row, each slave with its own mode and bit order | `vip_spi_multi_test` | one `spi_sb` per slave, number of transfers per slave | `cp_slave` | P1 | Done |
+| S6 | A slave answers only on its own select and releases MISO otherwise | `vip_spi_multi_test` (all slaves armed), BUG=9 | `A_NO_X_DATA`, `spi_sb`, MISO is Z after each step | none | P1 | Done |
+| S7 | At most one select is low | `vip_spi_multi_test`, BUG=10 | `A_ONE_CS` | none | P1 | Done |
+| S8 | The monitor of the master sees the transfers of all slaves, a passive monitor only those of its slave | `vip_spi_multi_test` | comparison with the list sent, `spi_sb` | `cp_slave` | P1 | Done |
 
 ## I2C agent
 
@@ -70,5 +74,7 @@ Priority: P0 must, P1 should, P2 could. Status is from the last regression run (
 | BUG=8 | UART break one bit time too short | `uart_chk_a`, `uart_chk_p` |
 | BUG=2 on `vip_reg_test` | same PRDATA fault | `mirror(UVM_CHECK)` |
 | BUG=4 | `spi_bad_slave_driver` shifts on the wrong edge | `spi_sb` |
+| BUG=9 | `spi_stuck_slave_driver`: slave 1 never releases MISO | `A_NO_X_DATA`, `spi_sb` |
+| BUG=10 | `spi_two_cs_driver`: the master selects slave 0 together with slave 1 | `A_ONE_CS` |
 | BUG=5 | `i2c_bad_slave_driver` releases SDA one SCL pulse late after an ACK | `i2c_monitor`, `i2c_sb` |
 | BUG=6 | `apb_bad_slave_driver` ignores PSTRB | `apb_sb` |

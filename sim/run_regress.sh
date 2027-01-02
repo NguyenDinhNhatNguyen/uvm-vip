@@ -9,8 +9,8 @@ set -u
 HERE="$(cd "$(dirname "$0")" && pwd)"
 cd "$HERE"
 NSEED="${NSEED:-5}"
-TESTS="vip_apb_test vip_uart_test vip_uart_flow_test vip_reg_test vip_apb_slave_test vip_spi_test vip_i2c_test"
-BUGS="1:vip_apb_test 2:vip_apb_test 3:vip_uart_test 7:vip_uart_flow_test 8:vip_uart_flow_test 2:vip_reg_test 4:vip_spi_test 5:vip_i2c_test 6:vip_apb_slave_test"
+TESTS="vip_apb_test vip_uart_test vip_uart_flow_test vip_reg_test vip_apb_slave_test vip_spi_test vip_spi_multi_test vip_i2c_test"
+BUGS="1:vip_apb_test 2:vip_apb_test 3:vip_uart_test 7:vip_uart_flow_test 8:vip_uart_flow_test 2:vip_reg_test 4:vip_spi_test 9:vip_spi_multi_test 10:vip_spi_multi_test 5:vip_i2c_test 6:vip_apb_slave_test"
 mkdir -p logs
 fails=0
 : > logs/failures.txt
@@ -20,7 +20,7 @@ run() {   # test seed bug -> sets OK (1 when the run passed), FIRST (first error
   SEED="$2" BUG="$3" ./run_questa.sh "$1" > "$log" 2>&1
   OK=0
   grep -q "TEST PASSED" "$log" && [ "$(grep -c '^# \*\* Error' "$log")" = 0 ] && OK=1
-  FIRST="$(grep -m1 -E '^# (UVM_ERROR|UVM_FATAL) [^:]|^# \*\* Error' "$log" | sed -e 's/@ [0-9]*: [^ ]* //' -e 's/^# //' | cut -c1-120)"
+  FIRST="$(grep -m1 -E '^# (UVM_ERROR|UVM_FATAL) [^:]|^# \*\* Error' "$log" | sed -e 's/@ [0-9]*: [^ ]* //' -e 's/^# //' -e 's|[A-Z]:/[^ ]*/||' | cut -c1-120)"
   cp run.log "$log.run" 2>/dev/null
   [ "$3" = 0 ] && cp top.ucdb "logs/$1_s$2.ucdb" 2>/dev/null
 }
