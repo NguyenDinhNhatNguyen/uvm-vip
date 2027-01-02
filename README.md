@@ -18,6 +18,38 @@ The other repositories of the set have one agent per IP, written for that IP onl
 | `sim/` | `run_questa.sh` (one test), `run_regress.sh` (seeds, bug runs, triage) |
 | `docs/vplan.md` | verification plan of the VIP with priority and status |
 
+## How the self-test checks each VIP
+
+```mermaid
+flowchart LR
+  subgraph APB["vip_apb_test, vip_apb_slave_test, vip_reg_test"]
+    AM["APB master agent"] --> BUS["apb_if"] --> SL["apb_mem_slave (RTL)<br/>or APB slave agent"]
+    AM -->|"active monitor"| ASB["apb_sb<br/>memory model"]
+    BUS -->|"passive monitor"| ASB
+    BUS -->|"passive monitor"| REG["register model<br/>mirror check"]
+  end
+  subgraph UART["vip_uart_test"]
+    UD["UART driver"] --> LINE["uart_if line"]
+    LINE --> UMA["active monitor"]
+    LINE --> UMP["passive monitor"]
+    UD -->|"sent frames"| USB["uart_sb x2"]
+    UMA --> USB
+    UMP --> USB
+  end
+  subgraph SPI["vip_spi_test"]
+    SM["SPI master driver"] <--> SS["SPI slave driver"]
+    SM -->|"sent"| SSB["spi_sb"]
+    SS -->|"sent"| SSB
+  end
+  subgraph I2C["vip_i2c_test"]
+    IM["I2C master driver"] <--> IS["I2C slave driver"]
+    IM -->|"sent"| ISB["i2c_sb"]
+    IS -.->|"passive monitor"| ISB
+  end
+```
+
+`BUG=1` to `BUG=6` swap in a faulty driver with a factory override, or fault the slave, and each run must be caught (table below).
+
 ## Use it in a testbench
 
 ```systemverilog
