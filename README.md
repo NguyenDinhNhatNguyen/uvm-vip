@@ -11,10 +11,10 @@ The other repositories of the set have one agent per IP, written for that IP onl
 | Folder | Content |
 |---|---|
 | `apb/` | `apb_if` with the APB3/APB4 protocol assertions, `apb_pkg`: cfg, item (with `strb`, `prot`), master driver (wait states, timeout, back-to-back), slave driver (memory responder, random wait states, PSLVERR above `err_base`), monitor, coverage, agent, slave agent, `apb_reg_adapter`, base and random sequences |
-| `uart/` | `uart_if` (one serial line), `uart_pkg`: cfg (clocks per bit, 5 to 8 data bits, parity, 1 or 2 stop bits), item, driver with parity and stop-bit error injection, monitor, coverage, agent, random sequence |
+| `uart/` | `uart_if` (one serial line and its `cts_n`), `uart_pkg`: cfg (clocks per bit, 5 to 8 data bits, parity, 1 or 2 stop bits, flow control), item, driver with parity and stop-bit error injection and break, `cts_n` driver, monitor with break detection and a flow control check, coverage, agent, random, one-frame and break sequences |
 | `spi/` | `spi_if`, `spi_pkg`: cfg (CPOL, CPHA, 1 to 32 bits, MSB or LSB first, SCLK half period), item, master driver, slave driver, monitor, coverage, agent, one-transfer sequence |
 | `i2c/` | `i2c_if` (open-drain SCL and SDA with pull-ups), `i2c_pkg`: cfg, item, master driver (START, repeated START, STOP, ACK/NACK), slave responder (address match, byte memory, clock stretching), monitor, coverage, agent, one-transfer sequence |
-| `selftest/` | testbench that proves the VIP without a real DUT: an APB memory slave, a UART loopback, master against slave for APB, SPI and I2C, scoreboards and six tests |
+| `selftest/` | testbench that proves the VIP without a real DUT: an APB memory slave, a UART loopback, master against slave for APB, SPI and I2C, scoreboards and seven tests |
 | `sim/` | `run_questa.sh` (one test), `run_regress.sh` (seeds, bug runs, triage) |
 | `docs/vplan.md` | verification plan of the VIP with priority and status |
 
@@ -68,6 +68,8 @@ Per agent:
 - APB master: set `c.apb4 = 0` for an APB3 DUT, the driver then drives `PSTRB = 4'hF` on writes and `PPROT = 0`. An item with `idle = 0` starts its SETUP right after the previous ACCESS (back-to-back).
 - APB slave: create `apb_slave_agent` with `c.min_wait`, `c.max_wait` and `c.err_base`. It answers from a sparse memory, so a DUT that is an APB master can be tested without a real slave.
 - uvm_reg: `apb_reg_adapter` turns register accesses into APB items, byte enables go to `strb`. Use explicit prediction: a `uvm_reg_predictor` with this adapter on the monitor `ap` (see `selftest/vip_reg_test.sv`).
+- UART break: start `uart_break_seq`, or set `send_break = 1` and `break_extra` in an item. The line is 0 for a frame up to its first stop bit plus `break_extra` bit times. The monitor reports one item with `is_break = 1`, `data = 0` and `frame_err = 1`. The line must stay 0 for one more bit time after the middle of the stop bit, so an all-zero frame with a bad stop bit is not a break. Such a frame is reported up to one bit time later than other frames.
+- UART flow control: each `uart_if` has one `cts_n`, active low, driven by the receiver of that line. With `flow_ctrl = 1` the driver waits for `cts_n = 0` before a frame or a break and always finishes a frame it has started, and the monitor reports a frame that starts more than `cts_max_clks` clocks after `cts_n` rose (default 1, set it higher for a DUT that synchronizes CTS). With `drive_cts = 1` the agent, active or passive, drives `cts_n` at random to slow down the transmitter. With the defaults `cts_n` is ignored and may stay unconnected.
 - SPI: set `cpol`, `cpha`, `lsb_first` and `half_period` (at least 2, the slave driver works on the clock of `spi_if`). `is_master = 0` makes the active agent a slave that shifts out the item's `miso`.
 - I2C: connect the DUT open-drain outputs to `SCL` and `SDA` of `i2c_if` (`assign SDA = dut_sda_oe ? 1'b0 : 1'bz;`). `is_master = 1` drives transfers from items (`ten_bit = 1` in the item for a 10-bit address), `is_master = 0` answers at `slave_addr` from a 256-byte memory, `stretch` holds SCL low after each ACK.
 
@@ -77,6 +79,7 @@ Per agent:
 |---|---|---|
 | `vip_apb_test` | write and read back 4 words, PSLVERR above the memory, 400 random transfers with 0 to 10 wait states | memory model in `apb_sb`, active and passive monitors must report the same transfers, APB assertions in `apb_if` |
 | `vip_uart_test` | all 24 frame formats at 8 and 16 clocks per bit, 6 frames each, 20 percent with an injected error | `uart_sb`: what the driver sent against the active monitor and against a passive monitor on the looped line |
+| `vip_uart_flow_test` | break and all-zero frames with a bad stop bit in all 24 formats at 8 and 16 clocks per bit, `cts_n` rising inside a frame, 120 frames and 20 breaks with random `cts_n`, a frame sent against `cts_n` on purpose | `uart_sb`, the number of breaks and frames received, the `cts_n` check of `uart_monitor` |
 | `vip_reg_test` | a 4-register block over the memory slave: `uvm_reg_hw_reset_seq`, then 20 rounds of write and `mirror(UVM_CHECK)` | the register model, predicted from the passive monitor |
 | `vip_apb_slave_test` | the master VIP against the slave VIP on a second `apb_if`: directed writes with partial strobes, 400 random transfers | `apb_sb` model with byte lanes, APB assertions |
 | `vip_spi_test` | master against slave in all 4 modes, MSB and LSB first, 1, 8, 16, 32 and random bit counts, corner and random data | `spi_sb`: master, slave and passive monitor must agree |
@@ -97,6 +100,8 @@ Bug-injection runs, each must be caught:
 | `BUG=1` | `apb_bad_driver`, put in with a factory override, moves PADDR during a wait state | assertion `A_STABLE_WAIT` |
 | `BUG=2` | the APB slave flips bit 3 of PRDATA when PADDR[2] is 1 | `apb_sb` memory model |
 | `BUG=3` | the passive UART monitor runs 25 percent slower than the line | `uart_chk_p` |
+| `BUG=7` | the UART driver ignores `cts_n` | `uart_monitor` |
+| `BUG=8` | the UART break is one bit time too short | `uart_chk_a`, `uart_chk_p` |
 | `BUG=2` with `vip_reg_test` | the same PRDATA fault, seen through the register model | `mirror(UVM_CHECK)` |
 | `BUG=4` | the SPI slave driver shifts on the wrong edge | `spi_sb` |
 | `BUG=5` | the I2C slave keeps SDA low after its ACK until the next SCL rise | `i2c_monitor` (STOP inside a byte), `i2c_sb` |
@@ -110,7 +115,7 @@ cd sim
 SEED=1 ./run_questa.sh vip_uart_test      # fixed seed
 BUG=1 ./run_questa.sh vip_apb_test        # bug run, must fail
 WAVE=1 SEED=1 ./run_questa.sh vip_apb_test  # keeps vsim.wlf
-./run_regress.sh                          # 5 seeds per test and the 7 bug runs
+./run_regress.sh                          # 5 seeds per test and the 9 bug runs
 ```
 
 `run_regress.sh` prints a PASS/FAIL table. A failing seed is run again with `WAVE=1` and its waveform is kept in `sim/logs/`. Failures are grouped by their first error message.
@@ -119,7 +124,7 @@ The UART VIP also runs on the open-source Icarus Verilog simulator with IVL_UVM,
 
 ## Results
 
-Questa 10.2c, UVM 1.1d. Last regression (`sim/regress_final.txt`): 30 of 30 normal runs PASS (6 tests, 5 random seeds each), 7 of 7 bug runs CAUGHT. Covergroup coverage 100 percent for `apb_cov`, `uart_cov`, `spi_cov` and `i2c_cov`, from the 30 normal runs merged with `vcover merge` (`run_regress.sh` keeps one `.ucdb` per run in `sim/logs/`).
+Questa 10.2c, UVM 1.1d. Last regression (`sim/regress_final.txt`): 35 of 35 normal runs PASS (7 tests, 5 random seeds each), 9 of 9 bug runs CAUGHT. Covergroup coverage 100 percent for `apb_cov`, `uart_cov`, `spi_cov` and `i2c_cov`, from the 35 normal runs merged with `vcover merge` (`run_regress.sh` keeps one `.ucdb` per run in `sim/logs/`).
 
 ## Explain it
 
@@ -132,7 +137,7 @@ Questa 10.2c, UVM 1.1d. Last regression (`sim/regress_final.txt`): 30 of 30 norm
 
 ## Not supported yet
 
-UART flow control (RTS/CTS), break detection. I2C multi-master arbitration, clock stretching by the master side. SPI with several slaves on one bus (one `CS_n` only).
+UART XON/XOFF. The RTS/CTS support is tested VIP against VIP only, no DUT with CTS was used, and the `uvm_fatal` for `cts_n` at X or Z has no test. I2C multi-master arbitration, clock stretching by the master side. SPI with several slaves on one bus (one `CS_n` only).
 
 ## License
 

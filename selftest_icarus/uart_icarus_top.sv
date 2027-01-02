@@ -13,7 +13,8 @@ module uart_icarus_top;
 
   uart_if u_drv (.clk(clk));
   uart_if u_mon (.clk(clk));
-  assign u_mon.line = u_drv.line;
+  assign u_mon.line  = u_drv.line;
+  assign u_drv.cts_n = u_mon.cts_n;   // the receiver side drives the flow control
 
   initial begin
     uvm_config_db #(virtual uart_if)::set(null, "uvm_test_top", "uart_drv_vif", u_drv);

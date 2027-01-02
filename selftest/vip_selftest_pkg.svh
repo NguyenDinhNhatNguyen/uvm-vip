@@ -5,7 +5,8 @@
 // Bug runs (+BUG=n): 1 driver changes PADDR in a wait state (factory override), 2 slave read-path bug,
 // 3 passive UART monitor uses a wrong baud (clks_per_bit + 25 percent), a testbench config bug,
 // 4 SPI slave shifts on the wrong edges, 5 I2C slave releases SDA late after an ACK,
-// 6 APB slave agent ignores PSTRB (factory overrides).
+// 6 APB slave agent ignores PSTRB (factory overrides), 7 UART driver ignores cts_n,
+// 8 UART break one bit time too short.
 //***************************************************************************************************************
 package vip_selftest_pkg;
 
@@ -38,6 +39,7 @@ package vip_selftest_pkg;
   `include "vip_timeout_catcher.sv"
   `include "vip_apb_test.sv"
   `include "vip_uart_test.sv"
+  `include "vip_uart_flow_test.sv"
   `include "vip_reg_test.sv"
   `include "vip_apb_slave_test.sv"
   `include "vip_spi_test.sv"

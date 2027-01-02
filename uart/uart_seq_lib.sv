@@ -29,3 +29,40 @@ class uart_rand_seq extends uvm_sequence #(uart_item);
     end
   endtask
 endclass
+
+// One frame with the given data and errors.
+class uart_one_seq extends uvm_sequence #(uart_item);
+  `uvm_object_utils(uart_one_seq)
+  bit [7:0]    data;
+  bit          bad_parity, bad_stop;
+  int unsigned idle_bits = 1;
+  function new(string name = "uart_one_seq");
+    super.new(name);
+  endfunction
+  task body();
+    uart_item t = uart_item::type_id::create("t");
+    start_item(t);
+    t.data       = data;
+    t.bad_parity = bad_parity;
+    t.bad_stop   = bad_stop;
+    t.idle_bits  = idle_bits;
+    finish_item(t);
+  endtask
+endclass
+
+// One break, extra_min to extra_max bit times longer than a frame.
+class uart_break_seq extends uvm_sequence #(uart_item);
+  `uvm_object_utils(uart_break_seq)
+  int unsigned extra_min = 1;
+  int unsigned extra_max = 12;
+  function new(string name = "uart_break_seq");
+    super.new(name);
+  endfunction
+  task body();
+    uart_item t = uart_item::type_id::create("t");
+    start_item(t);
+    t.send_break  = 1;
+    t.break_extra = $urandom_range(extra_max, extra_min);
+    finish_item(t);
+  endtask
+endclass

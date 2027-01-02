@@ -7,6 +7,11 @@ class uart_cfg extends uvm_object;
   int unsigned            data_bits    = 8;      // 5 to 8
   uart_parity_e           parity       = PAR_NONE;
   int unsigned            stop_bits    = 1;      // 1 or 2
+  bit                     flow_ctrl    = 0;      // driver waits for cts_n = 0 before a frame, monitor checks it
+  int unsigned            cts_max_clks = 1;      // monitor: a start bit is allowed up to this many clocks after cts_n rose
+  bit                     drive_cts    = 0;      // the agent drives cts_n (receiver side), read in build_phase
+  int unsigned            cts_on_bits  = 20;     // drive_cts: cts_n is 0 for up to cts_on_bits bit times
+  int unsigned            cts_off_bits = 20;     // drive_cts: then 1 for up to cts_off_bits bit times. 0: cts_n stays as it is
   function new(string name = "uart_cfg");
     super.new(name);
   endfunction

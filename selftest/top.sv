@@ -25,7 +25,8 @@ module top;
   spi_if  spi0  (.clk(clk));
   i2c_if  i2c0  (.clk(clk));
 
-  assign u_mon.line = u_drv.line;
+  assign u_mon.line  = u_drv.line;
+  assign u_drv.cts_n = u_mon.cts_n;   // the receiver side drives the flow control
 
   apb_mem_slave #(.WORDS(64), .MAXW(10)) slave0 (
     .PCLK    (clk),

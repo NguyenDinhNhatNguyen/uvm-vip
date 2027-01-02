@@ -14,9 +14,9 @@ IVL_UVM_HOME=<ivl_uvm checkout> ./run_icarus.sh          # normal run, must pass
 BUG=3 IVL_UVM_HOME=<ivl_uvm checkout> ./run_icarus.sh    # bug run, must fail
 ```
 
-The script compiles the interface, `uart_pkg` and a small UART-only self-test (`selftest_icarus/`), runs it, and prints a summary. The normal run compares 656 frames (24 frame formats at 8 and 16 clocks per bit, then frames with short low pulses before them) with no `UVM_ERROR`. With `BUG=3` the scoreboards report mismatches and the run ends with `Test FAILED`, which shows that the checks look at real data. The compiled file goes to `sim/work/` and the logs to `sim/*.log`, both already ignored by git.
+The script compiles the interface, `uart_pkg` and a small UART-only self-test (`selftest_icarus/`), runs it, and prints a summary. The normal run compares 1420 frames (24 frame formats at 8 and 16 clocks per bit, frames with short low pulses before them, then breaks and RTS/CTS flow control) with no `UVM_ERROR`. With `BUG=3` (wrong baud), `BUG=7` (the driver ignores `cts_n`) or `BUG=8` (break one bit time too short) errors are reported and the run ends with `Test FAILED`, which shows that the checks look at real data. The compiled file goes to `sim/work/` and the logs to `sim/*.log`, both already ignored by git.
 
-The self-test is the same idea as `vip_uart_test`: an active `uart_agent` drives a line that is looped to a passive `uart_agent`, and scoreboards compare what was sent with what each monitor saw. The existing `selftest/` (all four VIPs together) is not changed and is not used on Icarus.
+The self-test is the same idea as `vip_uart_test` and `vip_uart_flow_test`: an active `uart_agent` drives a line that is looped to a passive `uart_agent`, and scoreboards compare what was sent with what each monitor saw. The existing `selftest/` (all four VIPs together) is not changed and is not used on Icarus. The last step of `vip_uart_flow_test` is left out, because IVL_UVM has no `set_report_severity_id_override`. `BUG=7` shows that the `cts_n` check works.
 
 ## What is different on Icarus
 
@@ -24,7 +24,7 @@ The self-test is the same idea as `vip_uart_test`: an active `uart_agent` drives
 |---|---|---|
 | `uart_cfg.sv` | `data_bits inside {[5:8]}` and `stop_bits inside {1, 2}` written as comparisons | `inside` is not supported yet |
 | `uart_cfg.sv` | `parity.name()` is called on a local copy of `parity` | an enum method cannot be called on a class property |
-| `uart_item.sv` | the two `soft` constraints are left out | constraints are not supported |
+| `uart_item.sv` | the three `soft` constraints are left out | constraints are not supported |
 | `uart_seq_lib.sv` | `randomize() with {data dist ...}` replaced by `$urandom_range`: 5% `8'h00`, 5% `8'hFF`, 90% the rest; `idle_bits` is 0 to 2 and `glitch_clks` is 0 (what the soft constraints gave) | there is no `randomize()` |
 | `uart_monitor.sv` | `run_phase` rewritten: `@(posedge clk iff c)` as `do @(posedge clk); while (!c)`; the data bits are collected in a local vector before they are copied to the item | `iff` in an event control is not supported, and a single bit of a class property cannot be assigned |
 | `uart_agent.sv`, `uart_driver.sv`, `uart_monitor.sv` | fields of `cfg` are read through a local copy (`c = cfg; c.data_bits`); in the agent, `connect` is called on local copies of the monitor, driver, sequencer and coverage handles | Icarus cannot read through two class handles in one expression, such as `cfg.data_bits` inside a class method (steveicarus/iverilog#2161) |

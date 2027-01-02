@@ -9,8 +9,8 @@ set -u
 HERE="$(cd "$(dirname "$0")" && pwd)"
 cd "$HERE"
 NSEED="${NSEED:-5}"
-TESTS="vip_apb_test vip_uart_test vip_reg_test vip_apb_slave_test vip_spi_test vip_i2c_test"
-BUGS="1:vip_apb_test 2:vip_apb_test 3:vip_uart_test 2:vip_reg_test 4:vip_spi_test 5:vip_i2c_test 6:vip_apb_slave_test"
+TESTS="vip_apb_test vip_uart_test vip_uart_flow_test vip_reg_test vip_apb_slave_test vip_spi_test vip_i2c_test"
+BUGS="1:vip_apb_test 2:vip_apb_test 3:vip_uart_test 7:vip_uart_flow_test 8:vip_uart_flow_test 2:vip_reg_test 4:vip_spi_test 5:vip_i2c_test 6:vip_apb_slave_test"
 mkdir -p logs
 fails=0
 : > logs/failures.txt

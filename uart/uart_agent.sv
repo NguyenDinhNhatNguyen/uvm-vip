@@ -5,6 +5,7 @@ class uart_agent extends uvm_agent;
   uart_driver    driver;
   uart_monitor   monitor;
   uart_cov       cov;
+  uart_cts_driver cts_driver;   // only with cfg.drive_cts, also in a passive agent
   uvm_analysis_port #(uart_item) ap;
   function new(string name, uvm_component parent);
     super.new(name, parent);
@@ -21,6 +22,7 @@ class uart_agent extends uvm_agent;
     ap      = new("ap", this);
     monitor = uart_monitor::type_id::create("monitor", this);
     if (c.has_cov) cov = uart_cov::type_id::create("cov", this);
+    if (c.drive_cts) cts_driver = uart_cts_driver::type_id::create("cts_driver", this);
 `else  // IVL_UVM
   function void build_phase(uvm_phase phase);
     super.build_phase(phase);
@@ -31,6 +33,7 @@ class uart_agent extends uvm_agent;
     ap      = new("ap", this);
     monitor = uart_monitor::type_id::create("monitor", this);
     if (cfg.has_cov) cov = uart_cov::type_id::create("cov", this);
+    if (cfg.drive_cts) cts_driver = uart_cts_driver::type_id::create("cts_driver", this);
 `endif  // IVL_UVM
     if (get_is_active() == UVM_ACTIVE) begin
       sequencer = uart_sequencer::type_id::create("sequencer", this);

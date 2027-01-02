@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Compile and run one self-test with Questa (no make needed).
-#   ./run_questa.sh [test_name] [extra vsim plusargs]     tests: vip_apb_test, vip_uart_test
+#   ./run_questa.sh [test_name] [extra vsim plusargs]     tests: see run_regress.sh
 #   SEED=123 ./run_questa.sh ...   fixed seed (default: random)
-#   BUG=1|2|3 ./run_questa.sh ...  error injection, see selftest/vip_selftest_pkg.sv
+#   BUG=1..8 ./run_questa.sh ...  error injection, see selftest/vip_selftest_pkg.sv
 #   WAVE=1 ./run_questa.sh ...     log all signals to vsim.wlf for debug
 set -u
 HERE="$(cd "$(dirname "$0")" && { pwd -W 2>/dev/null || pwd; })"; R="$(cd "$HERE/.." && { pwd -W 2>/dev/null || pwd; })"

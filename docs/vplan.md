@@ -1,6 +1,6 @@
 # uvm-vip verification plan
 
-Rule source for APB: AMBA APB Protocol Specification (ARM IHI 0024C), APB3 and APB4 signals. I2C: NXP UM10204 (7-bit and 10-bit addressing, START, STOP, ACK on the 9th clock, clock stretching). SPI: the usual CPOL/CPHA modes, there is no single standard document. UART frame: start bit, 5 to 8 data bits LSB first, optional even or odd parity, 1 or 2 stop bits.
+Rule source for APB: AMBA APB Protocol Specification (ARM IHI 0024C), APB3 and APB4 signals. I2C: NXP UM10204 (7-bit and 10-bit addressing, START, STOP, ACK on the 9th clock, clock stretching). SPI: the usual CPOL/CPHA modes, there is no single standard document. UART frame: start bit, 5 to 8 data bits LSB first, optional even or odd parity, 1 or 2 stop bits. UART break: the line is 0 for longer than a full word transmission time (TI TL16C550C data sheet, SLLS177I, LSR bit 4). RTS/CTS: active low, the rules are the VIP's own, see README.
 
 Priority: P0 must, P1 should, P2 could. Status is from the last regression run (see README).
 
@@ -31,6 +31,12 @@ Priority: P0 must, P1 should, P2 could. Status is from the last regression run (
 | U4 | Injected stop-bit error is reported as framing error | `vip_uart_test` | same | `cp_err` | P0 | Done |
 | U5 | Passive monitor with a wrong baud mismatches | BUG=3 | `uart_chk_p` | none | P1 | Done |
 | U6 | Start-bit glitch shorter than half a bit is ignored | `vip_uart_test` (`glitch_clks` before a frame) | `uart_monitor`, `uart_chk_a`, `uart_chk_p` | none | P2 | Done |
+| U7 | Break of 1 to 12 bit times more than a frame, in every format at 8 and 16 clocks per bit, is one item with `is_break` | `vip_uart_flow_test` | `uart_chk_a`, `uart_chk_p`, number of breaks | `cp_break` | P1 | Done |
+| U8 | An all-zero frame with a bad stop bit is not a break, also with a break one clock after it | `vip_uart_flow_test` | same | `cp_break`, `cp_err` | P1 | Done |
+| U9 | `cts_n` rises inside a frame: the frame is complete, the next one waits | `vip_uart_flow_test` | number of frames received | none | P1 | Done |
+| U10 | Random `cts_n` during frames and breaks: nothing starts while it is 1, nothing is lost | `vip_uart_flow_test` | `uart_monitor` (`check_cts`), `uart_chk_a`, `uart_chk_p`, at least one frame waited | none | P1 | Done |
+| U11 | The monitor reports a frame that starts against `cts_n`, and accepts it within `cts_max_clks` | `vip_uart_flow_test`, last step (Questa only) | `n_cts_err` | none | P1 | Done |
+| U12 | `cts_n` at X or Z with `flow_ctrl = 1` stops the run | none | `uvm_fatal` in `uart_driver` and `uart_monitor` | none | P2 | Not started |
 
 ## SPI agent
 
@@ -60,6 +66,8 @@ Priority: P0 must, P1 should, P2 could. Status is from the last regression run (
 | BUG=1 | `apb_bad_driver` (factory override) moves PADDR in the first wait state | `A_STABLE_WAIT`, directed read-back |
 | BUG=2 | `apb_mem_slave` flips PRDATA bit 3 when PADDR[2] is 1 | `apb_sb` model, directed read-back |
 | BUG=3 | passive UART monitor uses clks_per_bit + 25 percent | `uart_chk_p` |
+| BUG=7 | UART driver ignores `cts_n` | `uart_monitor` (`check_cts`) |
+| BUG=8 | UART break one bit time too short | `uart_chk_a`, `uart_chk_p` |
 | BUG=2 on `vip_reg_test` | same PRDATA fault | `mirror(UVM_CHECK)` |
 | BUG=4 | `spi_bad_slave_driver` shifts on the wrong edge | `spi_sb` |
 | BUG=5 | `i2c_bad_slave_driver` releases SDA one SCL pulse late after an ACK | `i2c_monitor`, `i2c_sb` |

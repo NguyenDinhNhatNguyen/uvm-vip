@@ -3,6 +3,7 @@ class uart_driver extends uvm_driver #(uart_item);
   uart_cfg        cfg;
   virtual uart_if vif;
   uvm_analysis_port #(uart_item) sent_ap;   // what was sent, with the format, for a scoreboard
+  int unsigned    n_cts_wait;               // frames and breaks that had to wait for cts_n
   function new(string name, uvm_component parent);
     super.new(name, parent);
   endfunction
@@ -18,9 +19,41 @@ class uart_driver extends uvm_driver #(uart_item);
     vif.line <= 1'b1;
     forever begin
       seq_item_port.get_next_item(t);
-      drive(t);
+      if (t.send_break) drive_break(t);
+      else drive(t);
       seq_item_port.item_done();
     end
+  endtask
+  // wait until the receiver is ready; no extra clock when it is ready already
+  task wait_cts();
+    uart_cfg c;
+    c = cfg;
+    if (!c.flow_ctrl) return;
+    if ((^vif.cts_n) === 1'bx) `uvm_fatal(get_name(), "flow_ctrl is 1 but cts_n is X or Z, connect or drive it")
+    if (vif.cts_n !== 1'b0) n_cts_wait++;
+    while (vif.cts_n !== 1'b0) @(posedge vif.clk);
+  endtask
+  // 0 for a frame up to its first stop bit plus break_extra bit times, then at least one bit time of 1
+  task drive_break(uart_item t);
+    uart_item    s;
+    uart_cfg     c;
+    int unsigned n;
+    c = cfg;
+    c.check();
+    n = 2 + c.data_bits + (c.parity != PAR_NONE) + t.break_extra;
+    @(posedge vif.clk);
+    wait_cts();
+    repeat (n) bit_out(0);
+    bit_out(1);
+    repeat (t.idle_bits * c.clks_per_bit) @(posedge vif.clk);
+    s = uart_item::type_id::create("s");
+    s.is_break   = 1;
+    s.frame_err  = 1;
+    s.parity_err = (c.parity == PAR_ODD);
+    s.data_bits  = c.data_bits;
+    s.parity     = c.parity;
+    s.stop_bits  = c.stop_bits;
+    sent_ap.write(s);
   endtask
 `ifdef IVL_UVM
   task bit_out(bit b);
@@ -47,6 +80,7 @@ class uart_driver extends uvm_driver #(uart_item);
       repeat (t.glitch_clks) @(posedge vif.clk);
       bit_out(1);
     end
+    wait_cts();
     bit_out(0);
     for (int i = 0; i < c.data_bits; i++) bit_out(t.data[i]);
     if (c.parity != PAR_NONE) bit_out(uart_parity_bit(t.data, c.data_bits, c.parity) ^ t.bad_parity);
@@ -73,6 +107,7 @@ class uart_driver extends uvm_driver #(uart_item);
       repeat (t.glitch_clks) @(posedge vif.clk);
       bit_out(1);
     end
+    wait_cts();
     bit_out(0);
     for (int i = 0; i < cfg.data_bits; i++) bit_out(t.data[i]);
     if (cfg.parity != PAR_NONE) bit_out(uart_parity_bit(t.data, cfg.data_bits, cfg.parity) ^ t.bad_parity);
