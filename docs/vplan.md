@@ -36,7 +36,7 @@ Priority: P0 must, P1 should, P2 could. Status is from the last regression run (
 | U9 | `cts_n` rises inside a frame: the frame is complete, the next one waits | `vip_uart_flow_test` | number of frames received | none | P1 | Done |
 | U10 | Random `cts_n` during frames and breaks: nothing starts while it is 1, nothing is lost | `vip_uart_flow_test` | `uart_monitor` (`check_cts`), `uart_chk_a`, `uart_chk_p`, at least one frame waited | none | P1 | Done |
 | U11 | The monitor reports a frame that starts against `cts_n`, and accepts it within `cts_max_clks` | `vip_uart_flow_test`, last step (Questa only) | `n_cts_err` | none | P1 | Done |
-| U12 | `cts_n` at X or Z with `flow_ctrl = 1` stops the run | none | `uvm_fatal` in `uart_driver` and `uart_monitor` | none | P2 | Not started |
+| U12 | `cts_n` at X or Z with `flow_ctrl = 1` stops the run | `vip_uart_flow_test`, last 2 steps (Questa only) | `vip_cts_x_catcher` turns the `uvm_fatal` into an info and counts it: 1 from `uart_driver`, 1 from each `uart_monitor` | none | P2 | Done |
 
 ## SPI agent
 

@@ -37,14 +37,15 @@ flowchart LR
     UMP --> USB
   end
   subgraph SPI["vip_spi_test, vip_spi_multi_test (3 slaves)"]
-    SM["SPI master driver"] <--> SS["SPI slave driver"]
+    SM["SPI master driver"] <--> SIF["spi_if"] <--> SS["SPI slave driver"]
     SM -->|"sent"| SSB["spi_sb"]
     SS -->|"sent"| SSB
+    SIF -->|"passive monitor"| SSB
   end
   subgraph I2C["vip_i2c_test"]
-    IM["I2C master driver"] <--> IS["I2C slave driver"]
+    IM["I2C master driver"] <--> IIF["i2c_if"] <--> IS["I2C slave driver"]
     IM -->|"sent"| ISB["i2c_sb"]
-    IS -.->|"passive monitor"| ISB
+    IIF -->|"passive monitor"| ISB
   end
 ```
 
@@ -80,7 +81,7 @@ Per agent:
 |---|---|---|
 | `vip_apb_test` | write and read back 4 words, PSLVERR above the memory, 400 random transfers with 0 to 10 wait states | memory model in `apb_sb`, active and passive monitors must report the same transfers, APB assertions in `apb_if` |
 | `vip_uart_test` | all 24 frame formats at 8 and 16 clocks per bit, 6 frames each, 20 percent with an injected error | `uart_sb`: what the driver sent against the active monitor and against a passive monitor on the looped line |
-| `vip_uart_flow_test` | break and all-zero frames with a bad stop bit in all 24 formats at 8 and 16 clocks per bit, `cts_n` rising inside a frame, 120 frames and 20 breaks with random `cts_n`, a frame sent against `cts_n` on purpose | `uart_sb`, the number of breaks and frames received, the `cts_n` check of `uart_monitor` |
+| `vip_uart_flow_test` | break and all-zero frames with a bad stop bit in all 24 formats at 8 and 16 clocks per bit, `cts_n` rising inside a frame, 120 frames and 20 breaks with random `cts_n`, a frame sent against `cts_n` on purpose, `cts_n` at X and Z | `uart_sb`, the number of breaks and frames received, the `cts_n` check of `uart_monitor`, the number of `cts_n` fatals |
 | `vip_reg_test` | a 4-register block over the memory slave: `uvm_reg_hw_reset_seq`, then 20 rounds of write and `mirror(UVM_CHECK)` | the register model, predicted from the passive monitor |
 | `vip_apb_slave_test` | the master VIP against the slave VIP on a second `apb_if`: directed writes with partial strobes, 400 random transfers | `apb_sb` model with byte lanes, APB assertions |
 | `vip_spi_test` | master against slave in all 4 modes, MSB and LSB first, 1, 8, 16, 32 and random bit counts, corner and random data | `spi_sb`: master, slave and passive monitor must agree |

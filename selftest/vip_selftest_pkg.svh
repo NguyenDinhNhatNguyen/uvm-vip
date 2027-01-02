@@ -41,6 +41,7 @@ package vip_selftest_pkg;
   `include "vip_i2c_env.sv"
   `include "vip_base_test.sv"
   `include "vip_timeout_catcher.sv"
+  `include "vip_cts_x_catcher.sv"
   `include "vip_apb_test.sv"
   `include "vip_uart_test.sv"
   `include "vip_uart_flow_test.sv"

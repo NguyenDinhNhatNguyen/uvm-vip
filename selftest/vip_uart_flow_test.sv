@@ -36,7 +36,9 @@ class vip_uart_flow_test extends vip_base_test;
   task run_phase(uvm_phase phase);
     uart_rand_seq r;
     int unsigned  cpbs[2] = '{8, 16};
+    logic         xz[2]   = '{1'bx, 1'bz};
     int unsigned  b, n0, nb0;
+    vip_cts_x_catcher x_catcher;
     phase.raise_objection(this);
 
     foreach (cpbs[c]) begin
@@ -116,6 +118,38 @@ class vip_uart_flow_test extends vip_base_test;
     if (env.uart_p.monitor.n_cts_err != n0 + 1)
       `uvm_error(get_name(), $sformatf("%0d frames reported as started against cts_n, expected 1", env.uart_p.monitor.n_cts_err - n0))
     checkpoint("a frame that starts while cts_n is 1 is reported, within cts_max_clks it is not", b);
+
+    // cts_n at X or Z, once before a frame (driver) and once inside a start bit (both monitors)
+    x_catcher = new();
+    uvm_report_cb::add(null, x_catcher);
+    foreach (xz[i]) begin
+      b  = errs_all();
+      n0 = env.uart_chk_p.n_chk;
+      x_catcher.n_drv = 0;
+      x_catcher.n_mon = 0;
+      uart_a_cfg.flow_ctrl = 1;
+      uart_p_cfg.vif.cts_n <= xz[i];
+      idle(1);
+      fork
+        send_frame(8'h96);
+        begin
+          idle(3);
+          uart_p_cfg.vif.cts_n <= 0;   // the frame starts now
+          @(negedge uart_p_cfg.vif.line);
+          uart_p_cfg.vif.cts_n <= xz[i];
+          idle(1);
+          uart_p_cfg.vif.cts_n <= 0;
+        end
+      join
+      idle(2);
+      if (x_catcher.n_drv != 1 || x_catcher.n_mon != 2)
+        `uvm_error(get_name(), $sformatf("cts_n at %b: %0d fatals from the driver and %0d from the monitors, expected 1 and 2",
+                                         xz[i], x_catcher.n_drv, x_catcher.n_mon))
+      if (env.uart_chk_p.n_chk != n0 + 1)
+        `uvm_error(get_name(), $sformatf("%0d frames received, expected 1", env.uart_chk_p.n_chk - n0))
+      checkpoint($sformatf("cts_n at %b is a fatal of the driver and of both monitors", xz[i]), b);
+    end
+    uvm_report_cb::delete(null, x_catcher);
     phase.drop_objection(this);
   endtask
 endclass
