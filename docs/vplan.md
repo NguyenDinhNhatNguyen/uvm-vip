@@ -61,7 +61,11 @@ Priority: P0 must, P1 should, P2 could. Status is from the last regression run (
 | I4 | Slave clock stretching, the master waits for SCL high | `vip_i2c_test` step 5 | `i2c_sb` | `C_STRETCH` | P1 | Done |
 | I5 | START or STOP only between bytes | all I2C runs, BUG=5 | `i2c_monitor` error "inside a byte" | `C_STOP` | P0 | Done |
 | I6 | 10-bit addressing: write, read with repeated START, wrong address | `vip_i2c_test` (`ten_bit = 1` part) | `i2c_sb`, `i2c_monitor` | `cp_ten`, `cx_ten_rw` | P2 | Done |
-| I7 | Multi-master arbitration | none, the VIP has one master | none | none | P2 | Not started |
+| I7 | Two masters start together: the first different bit decides, in the address, the R/W bit, a data byte or the NACK of a read, and the winner's transfer is not disturbed (UM10204 3.1.8) | `vip_i2c_mm_test` steps 1 to 4, BUG=11 | `i2c_mm_sb`, order of the winners on the bus, arbitrations lost per master | `C_ARB` | P2 | Done |
+| I8 | Identical transfers of two masters: both complete, the bus shows one | `vip_i2c_mm_test` step 5 | `i2c_mm_sb` (`n_same`) | none | P2 | Done |
+| I9 | A master starts only on a free bus | `vip_i2c_mm_test` step 6, BUG=12 | `i2c_monitor`, order on the bus | none | P2 | Done |
+| I10 | Clock synchronization: masters with different SCL periods, a slave that stretches SCL | `vip_i2c_mm_test` step 7 | `i2c_mm_sb` | `C_STRETCH` | P2 | Done |
+| I11 | A loser sends the whole item again, nothing is lost or sent twice | `vip_i2c_mm_test` step 8, 200 random transfers | `i2c_mm_sb`, number of transfers | none | P2 | Done |
 
 ## Bug-injection runs
 
@@ -76,5 +80,7 @@ Priority: P0 must, P1 should, P2 could. Status is from the last regression run (
 | BUG=4 | `spi_bad_slave_driver` shifts on the wrong edge | `spi_sb` |
 | BUG=9 | `spi_stuck_slave_driver`: slave 1 never releases MISO | `A_NO_X_DATA`, `spi_sb` |
 | BUG=10 | `spi_two_cs_driver`: the master selects slave 0 together with slave 1 | `A_ONE_CS` |
+| BUG=11 | `i2c_deaf_master_driver`: I2C master 1 goes on after a lost arbitration | `i2c_mm_sb`, arbitrations lost |
+| BUG=12 | `i2c_rude_master_driver`: I2C master 1 does not wait for a free bus | `i2c_monitor`, order on the bus |
 | BUG=5 | `i2c_bad_slave_driver` releases SDA one SCL pulse late after an ACK | `i2c_monitor`, `i2c_sb` |
 | BUG=6 | `apb_bad_slave_driver` ignores PSTRB | `apb_sb` |

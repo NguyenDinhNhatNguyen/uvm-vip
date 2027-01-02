@@ -28,6 +28,8 @@ package vip_selftest_pkg;
   `include "spi_sb.sv"
   `include "i2c_bad_slave_driver.sv"
   `include "i2c_sb.sv"
+  `include "i2c_mm_sb.sv"
+  `include "i2c_mm_bad_drivers.sv"
   `include "vip_mem_reg.sv"
   `include "vip_mem_reg_block.sv"
   `include "apb_sb.sv"
@@ -39,6 +41,7 @@ package vip_selftest_pkg;
   `include "vip_spi_env.sv"
   `include "vip_spi_multi_env.sv"
   `include "vip_i2c_env.sv"
+  `include "vip_i2c_mm_env.sv"
   `include "vip_base_test.sv"
   `include "vip_timeout_catcher.sv"
   `include "vip_cts_x_catcher.sv"
@@ -50,5 +53,6 @@ package vip_selftest_pkg;
   `include "vip_spi_test.sv"
   `include "vip_spi_multi_test.sv"
   `include "vip_i2c_test.sv"
+  `include "vip_i2c_mm_test.sv"
 
 endpackage

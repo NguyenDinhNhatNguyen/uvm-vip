@@ -13,8 +13,8 @@ The other repositories of the set have one agent per IP, written for that IP onl
 | `apb/` | `apb_if` with the APB3/APB4 protocol assertions, `apb_pkg`: cfg, item (with `strb`, `prot`), master driver (wait states, timeout, back-to-back), slave driver (memory responder, random wait states, PSLVERR above `err_base`), monitor, coverage, agent, slave agent, `apb_reg_adapter`, base and random sequences |
 | `uart/` | `uart_if` (one serial line and its `cts_n`), `uart_pkg`: cfg (clocks per bit, 5 to 8 data bits, parity, 1 or 2 stop bits, flow control), item, driver with parity and stop-bit error injection and break, `cts_n` driver, monitor with break detection and a flow control check, coverage, agent, random, one-frame and break sequences |
 | `spi/` | `spi_if`, `spi_pkg`: cfg (CPOL, CPHA, 1 to 32 bits, MSB or LSB first, SCLK half period, slave number), item, master driver, slave driver, up to 8 slaves on one bus, monitor, coverage, agent, one-transfer sequence |
-| `i2c/` | `i2c_if` (open-drain SCL and SDA with pull-ups), `i2c_pkg`: cfg, item, master driver (START, repeated START, STOP, ACK/NACK), slave responder (address match, byte memory, clock stretching), monitor, coverage, agent, one-transfer sequence |
-| `selftest/` | testbench that proves the VIP without a real DUT: an APB memory slave, a UART loopback, master against slave for APB, SPI and I2C, scoreboards and eight tests |
+| `i2c/` | `i2c_if` (open-drain SCL and SDA with pull-ups), `i2c_pkg`: cfg, item, master driver (START, repeated START, STOP, ACK/NACK, arbitration with other masters), slave responder (address match, byte memory, clock stretching), monitor, coverage, agent, one-transfer sequence |
+| `selftest/` | testbench that proves the VIP without a real DUT: an APB memory slave, a UART loopback, master against slave for APB, SPI and I2C, scoreboards and nine tests |
 | `sim/` | `run_questa.sh` (one test), `run_regress.sh` (seeds, bug runs, triage) |
 | `docs/vplan.md` | verification plan of the VIP with priority and status |
 
@@ -42,14 +42,14 @@ flowchart LR
     SS -->|"sent"| SSB
     SIF -->|"passive monitor"| SSB
   end
-  subgraph I2C["vip_i2c_test"]
+  subgraph I2C["vip_i2c_test, vip_i2c_mm_test (2 masters)"]
     IM["I2C master driver"] <--> IIF["i2c_if"] <--> IS["I2C slave driver"]
     IM -->|"sent"| ISB["i2c_sb"]
     IIF -->|"passive monitor"| ISB
   end
 ```
 
-`BUG=1` to `BUG=10` swap in a faulty driver with a factory override, fault the slave, or set a wrong configuration, and each run must be caught (table below).
+`BUG=1` to `BUG=12` swap in a faulty driver with a factory override, fault the slave, or set a wrong configuration, and each run must be caught (table below).
 
 ## Use it in a testbench
 
@@ -73,7 +73,7 @@ Per agent:
 - UART flow control: each `uart_if` has one `cts_n`, active low, driven by the receiver of that line. With `flow_ctrl = 1` the driver waits for `cts_n = 0` before a frame or a break and always finishes a frame it has started, and the monitor reports a frame that starts more than `cts_max_clks` clocks after `cts_n` rose (default 1, set it higher for a DUT that synchronizes CTS). With `drive_cts = 1` the agent, active or passive, drives `cts_n` at random to slow down the transmitter. With the defaults `cts_n` is ignored and may stay unconnected.
 - SPI: set `cpol`, `cpha`, `lsb_first` and `half_period` (at least 2, the slave driver works on the clock of `spi_if`). `is_master = 0` makes the active agent a slave that shifts out the item's `miso`.
 - SPI with several slaves: `CS_n` selects slave 0 and `CS_X_n[i]` slave i, up to 7. Bits of `CS_X_n` that are not connected count as not selected. A master item goes to `slave` (default 0). Create one slave agent per slave with its own `slave_id`, and one passive agent per slave if you need its transfers, so each slave can have its own mode and bit order. Before a transfer, set the mode of the master cfg and `cpol` of `spi_if` to those of the slave. The monitor of an active master reports the transfers of all slaves. `MISO` is a shared wire: a slave DUT must drive it with a continuous assign and release it (Z) when it is not selected, a procedural write to `vif.MISO` stops with an error when the simulator loads the design. With one slave only, `cp_slave` of `spi_cov` stays at 50 percent.
-- I2C: connect the DUT open-drain outputs to `SCL` and `SDA` of `i2c_if` (`assign SDA = dut_sda_oe ? 1'b0 : 1'bz;`). `is_master = 1` drives transfers from items (`ten_bit = 1` in the item for a 10-bit address), `is_master = 0` answers at `slave_addr` from a 256-byte memory, `stretch` holds SCL low after each ACK.
+- I2C: connect the DUT open-drain outputs to `SCL` and `SDA` of `i2c_if` (`assign SDA = dut_sda_oe ? 1'b0 : 1'bz;`). `is_master = 1` drives transfers from items (`ten_bit = 1` in the item for a 10-bit address), `is_master = 0` answers at `slave_addr` from a 256-byte memory, `stretch` holds SCL low after each ACK. Several masters on one bus: set `multi_master = 1` in the cfg of every active master and give each one its own `master_id` (0 to 3). A master then waits until the bus is free for `bus_free` clocks, follows the SCL of the others, and after a lost arbitration sends the whole item again. `n_al` of the driver counts the losses.
 
 ## Self-test
 
@@ -87,6 +87,7 @@ Per agent:
 | `vip_spi_test` | master against slave in all 4 modes, MSB and LSB first, 1, 8, 16, 32 and random bit counts, corner and random data | `spi_sb`: master, slave and passive monitor must agree |
 | `vip_spi_multi_test` | slaves 0, 1 and 7 on one bus, each with its own mode and bit order: every order of two slaves in a row, then 200 random transfers of 1 to 32 bits, with the answer of every slave ready all the time | one `spi_sb` per slave, the number of transfers per slave, the master monitor against the list sent, MISO released, SPI assertions |
 | `vip_i2c_test` | write, write pointer then repeated START then read, wrong address (NACK), 40 random transfers, 20 more with clock stretching | `i2c_sb`: master against passive monitor, and a model of the slave memory |
+| `vip_i2c_mm_test` | two masters and one slave: both start together and one wins in the address, the R/W bit, a data byte or at the NACK of a read, identical transfers, a busy bus, two SCL speeds with clock stretching, then 200 random transfers | `i2c_mm_sb`: both masters against the passive monitor and the memory model, the order of the winners, the arbitrations lost |
 
 Each test prints numbered steps, so a failure can be located from the log:
 
@@ -110,6 +111,8 @@ Bug-injection runs, each must be caught:
 | `BUG=9` | SPI slave 1 never releases MISO | assertion `A_NO_X_DATA`, `spi_sb` |
 | `BUG=10` | the SPI master selects slave 0 together with slave 1 | assertion `A_ONE_CS` |
 | `BUG=5` | the I2C slave keeps SDA low after its ACK until the next SCL rise | `i2c_monitor` (STOP inside a byte), `i2c_sb` |
+| `BUG=11` | I2C master 1 goes on after a lost arbitration | `i2c_mm_sb`, arbitrations lost |
+| `BUG=12` | I2C master 1 does not wait for a free bus | `i2c_monitor`, order of the transfers |
 | `BUG=6` | the APB slave driver ignores PSTRB and writes all 4 bytes | `apb_sb` byte-lane model |
 
 ## Run
@@ -129,7 +132,7 @@ The UART VIP also runs on the open-source Icarus Verilog simulator with IVL_UVM,
 
 ## Results
 
-Questa 10.2c, UVM 1.1d. Last regression (`sim/regress_final.txt`): 40 of 40 normal runs PASS (8 tests, 5 random seeds each), 11 of 11 bug runs CAUGHT. Covergroup coverage 100 percent for `apb_cov`, `uart_cov`, `spi_cov` and `i2c_cov`, from the 40 normal runs merged with `vcover merge` (`run_regress.sh` keeps one `.ucdb` per run in `sim/logs/`).
+Questa 10.2c, UVM 1.1d. Last regression (`sim/regress_final.txt`): 45 of 45 normal runs PASS (9 tests, 5 random seeds each), 13 of 13 bug runs CAUGHT. Covergroup coverage 100 percent for `apb_cov`, `uart_cov`, `spi_cov` and `i2c_cov`, from the 45 normal runs merged with `vcover merge` (`run_regress.sh` keeps one `.ucdb` per run in `sim/logs/`).
 
 ## Explain it
 
@@ -142,7 +145,7 @@ Questa 10.2c, UVM 1.1d. Last regression (`sim/regress_final.txt`): 40 of 40 norm
 
 ## Not supported yet
 
-UART XON/XOFF. The RTS/CTS support is tested VIP against VIP only, no DUT with CTS was used, and the `uvm_fatal` for `cts_n` at X or Z has no test. I2C multi-master arbitration, clock stretching by the master side. SPI daisy chain, dual and quad SPI, more than 8 slaves. Several SPI slaves are tested VIP against VIP only, no DUT with several selects was used.
+UART XON/XOFF. The RTS/CTS support is tested VIP against VIP only, no DUT with CTS was used. I2C clock stretching by the master side, a master that is also a slave. I2C arbitration is tested with 2 masters and 7-bit addresses, VIP against VIP only. Masters compete only when they start on the same clock, one clock later counts as a busy bus. One master sends a repeated START or STOP while another one still sends data after the same bits: UM10204 3.1.8 leaves this undefined, the test avoids it and the driver does not detect it. SPI daisy chain, dual and quad SPI, more than 8 slaves. Several SPI slaves are tested VIP against VIP only, no DUT with several selects was used.
 
 ## License
 
